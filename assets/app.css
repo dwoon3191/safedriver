@@ -13,7 +13,7 @@
   padding:42px clamp(24px,7vw,120px);
   background:
     linear-gradient(90deg,rgba(3,25,47,.12),rgba(3,25,47,.08)),
-    url("safedrive-ai-hero.png") center center/cover no-repeat fixed;
+    url("safedrive-ai-hero.jpg") center center/cover no-repeat fixed;
   position:relative;overflow:hidden
 }
 .center-page::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(3,23,44,.12),transparent 55%);pointer-events:none}
