@@ -55,6 +55,8 @@
    if(v==null||nfc(v)==='')return null;
    if(typeof v==='number'||v instanceof Date)throw new Error('시각이 숫자·날짜로 바뀌었습니다. 원본 파일을 그대로 올리세요.');
    const s=nfc(v);
+   // The ERP writes "__" for a trip that does not run (운휴, no time and no crew). Treat it as "no time".
+   if(/^_+$/.test(s))return null;
    if(!/^([01]\d|2[0-3])[0-5]\d$/.test(s))throw new Error(`시각은 4자리(예: 0513)여야 합니다 (${s})`);
    return s;
   }
