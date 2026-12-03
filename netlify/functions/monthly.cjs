@@ -1,6 +1,6 @@
 const {createHash,randomUUID}=require('node:crypto');
-const ALLOWED=new Set(['list','users','user_save','user_delete','prepare','verify','publish','unpublish','ack','opened','messages','message_add','upload','download','link_all','link_one','open_ack','dp_upload','dp_days','dp_day','dp_mine','download_bytes']);
-const V2=new Set(['link_all','link_one','open_ack']);
+const ALLOWED=new Set(['list','users','user_save','user_delete','prepare','verify','publish','unpublish','ack','opened','messages','message_add','upload','download','link_all','link_one','open_ack','dp_upload','dp_days','dp_day','dp_mine','download_bytes','message_delete']);
+const V2=new Set(['link_all','link_one','open_ack','message_delete']);
 const DP=new Set(['dp_upload','dp_days','dp_day','dp_mine']);
 const BUCKET='driver-monthly-private';
 exports.handler=async event=>{
