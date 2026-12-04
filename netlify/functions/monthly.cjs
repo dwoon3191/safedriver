@@ -1,7 +1,7 @@
 const {createHash,randomUUID}=require('node:crypto');
-const ALLOWED=new Set(['list','users','user_save','user_delete','prepare','verify','publish','unpublish','ack','opened','messages','message_add','upload','download','link_all','link_one','open_ack','dp_upload','dp_days','dp_day','dp_mine','download_bytes','message_delete']);
+const ALLOWED=new Set(['list','users','user_save','user_delete','prepare','verify','publish','unpublish','ack','opened','messages','message_add','upload','download','link_all','link_one','open_ack','dp_upload','dp_days','dp_day','dp_mine','download_bytes','message_delete','dp_row_set']);
 const V2=new Set(['link_all','link_one','open_ack','message_delete']);
-const DP=new Set(['dp_upload','dp_days','dp_day','dp_mine']);
+const DP=new Set(['dp_upload','dp_days','dp_day','dp_mine','dp_row_set']);
 const BUCKET='driver-monthly-private';
 exports.handler=async event=>{
  const reply=(statusCode,body)=>({statusCode,headers:{'Content-Type':'application/json','Cache-Control':'no-store'},body:JSON.stringify(body)});
