@@ -237,8 +237,35 @@
    const list=dayRows.filter(r=>!q||[r.route,r.car,r.am_name,r.pm_name].some(x=>String(x||'').toLowerCase().includes(q)));
    const am=new Set(dayRows.map(r=>r.am_name).filter(Boolean)).size,pm=new Set(dayRows.map(r=>r.pm_name).filter(Boolean)).size;
    $('#dpSummary').innerHTML=`<p>운행 ${dayRows.length}줄 · 오전반 <b>${am}</b>명 · 오후반 <b>${pm}</b>명 · 휴무자 <b>${off.length}</b>명</p>`;
-   $('#dpTable').innerHTML=`<table><thead><tr><th>연번</th><th>차량</th><th>노선</th><th>순번</th><th>오전반</th><th>출발</th><th>오후반</th><th>출발</th></tr></thead><tbody>${list.map((r,i)=>`<tr><td>${i+1}</td><td>${e(core.carShort(r.car))}</td><td>${e(r.route)}</td><td>${e(r.seq)}</td><td>${e(r.am_name||'')}</td><td>${e(core.fmtTime(r.am_time))}</td><td>${e(r.pm_name||'')}</td><td>${e(core.fmtTime(r.pm_time))}</td></tr>`).join('')||'<tr><td colspan="8">조건에 맞는 줄이 없습니다.</td></tr>'}</tbody></table>`;
+   $('#dpTable').innerHTML=`<table><thead><tr><th>연번</th><th>차량</th><th>노선</th><th>순번</th><th>오전반</th><th>출발</th><th>오후반</th><th>출발</th><th></th></tr></thead><tbody>${list.map((r,i)=>`<tr><td>${i+1}</td><td>${e(core.carShort(r.car))}</td><td>${e(r.route)}</td><td>${e(r.seq)}</td><td>${e(r.am_name||'')}</td><td>${e(core.fmtTime(r.am_time))}</td><td>${e(r.pm_name||'')}</td><td>${e(core.fmtTime(r.pm_time))}</td><td><button class="btn secondary" data-rowedit="${dayRows.indexOf(r)}">기사 변경</button></td></tr>`).join('')||'<tr><td colspan="9">조건에 맞는 줄이 없습니다.</td></tr>'}</tbody></table>`;
+   document.querySelectorAll('[data-rowedit]').forEach(b=>b.onclick=run(()=>editRow(dayRows[Number(b.dataset.rowedit)])));
    $('#dpOff').innerHTML=`<h4>휴무자 (${off.length}명)</h4><p>${off.map(e).join(', ')||'없음'}</p><p class="small muted">휴무자는 앱에 등록된 접속 허용 기사 중 이날 배차에 이름이 없는 사람입니다. 휴직·신규 입사 여부는 구분하지 않습니다.</p>`;
+  }
+  async function editRow(r){
+   if(!r)return;
+   if(!users.length){try{users=await api('users');}catch{users=[];}}
+   const names=[...new Set(users.filter(u=>u.active!==false).map(u=>core.nfc(u.etas_name||u.display_name)))].sort();
+   const date=$('#dpDate').value;
+   ctx.openModal(`<h3>배차 기사 변경</h3><p>${e(core.dateLabel(date).long)} · ${e(r.route)}번 노선 ${e(r.seq)}번 · 차량 ${e(core.carShort(r.car))}</p>
+    <label>오전반 기사<input id="rsAm" list="rsNames" value="${e(r.am_name||'')}" autocomplete="off"></label>
+    <label>오후반 기사<input id="rsPm" list="rsNames" value="${e(r.pm_name||'')}" autocomplete="off"></label>
+    <datalist id="rsNames">${names.map(n=>`<option value="${e(n)}">`).join('')}</datalist>
+    <p class="small muted">노선·순번·차량·출발시간은 바뀌지 않습니다. 비워 두면 그 반은 배정 없음이 됩니다. 이 날짜 파일을 다시 올리면 수정 내용은 파일 내용으로 덮어써집니다.</p>
+    <button id="rsSave" class="btn primary">저장</button>`);
+   $('#rsSave').onclick=run(async()=>{
+    const am=core.nfc($('#rsAm').value).trim(),pm=core.nfc($('#rsPm').value).trim();
+    if(am===(r.am_name||'')&&pm===(r.pm_name||'')){ctx.closeModal();return;}
+    const warn=[];
+    for(const [label,nm,key,old] of [['오전반',am,'am_name',r.am_name||''],['오후반',pm,'pm_name',r.pm_name||'']]){
+     if(!nm||nm===old)continue;
+     if(!names.includes(nm))warn.push(`'${nm}'은(는) 앱에 등록된 기사 이름이 아닙니다.`);
+     const dup=dayRows.find(x=>x!==r&&x[key]===nm);
+     if(dup)warn.push(`'${nm}'은(는) 이미 ${dup.route}번 노선 ${dup.seq}번의 ${label}에 배정되어 있습니다.`);
+    }
+    if(warn.length&&!confirm(warn.join('\n')+'\n\n그래도 저장할까요?'))return;
+    const res=await api('dp_row_set',{date,route:r.route,seq:r.seq,am_name:am,pm_name:pm});
+    ctx.closeModal();ctx.toast(res.changed===false?'변경 사항이 없습니다.':'기사 변경을 저장했습니다.');await loadDay();
+   });
   }
   $('#dpDate').onchange=run(loadDay);$('#dpSearch').oninput=drawDay;
 
