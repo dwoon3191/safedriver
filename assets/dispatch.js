@@ -232,12 +232,17 @@
    const d=$('#dpDate').value;if(!d)return;
    const r=await api('dp_day',{date:d});dayRows=r.rows||[];off=r.off||[];drawDay();
   }
+  const chgOf=r=>{if(!r.orig_set)return{am:false,pm:false};return{am:(r.am_name||'')!==(r.am_orig||''),pm:(r.pm_name||'')!==(r.pm_orig||'')};};
+  const nameCell=(nm,changed,orig)=>`<td${changed?' class="dpChgCell"':''}>${e(nm||'')}${changed?` <span class="dpChgBadge" title="원래 배차: ${e(orig||'없음')}">변경</span><span class="dpChgOrig">원래 ${e(orig||'없음')}</span>`:''}</td>`;
   function drawDay(){
    const q=core.nfc($('#dpSearch').value).toLowerCase();
    const list=dayRows.filter(r=>!q||[r.route,r.car,r.am_name,r.pm_name].some(x=>String(x||'').toLowerCase().includes(q)));
    const am=new Set(dayRows.map(r=>r.am_name).filter(Boolean)).size,pm=new Set(dayRows.map(r=>r.pm_name).filter(Boolean)).size;
-   $('#dpSummary').innerHTML=`<p>운행 ${dayRows.length}줄 · 오전반 <b>${am}</b>명 · 오후반 <b>${pm}</b>명 · 휴무자 <b>${off.length}</b>명</p>`;
-   $('#dpTable').innerHTML=`<table><thead><tr><th>연번</th><th>차량</th><th>노선</th><th>순번</th><th>오전반</th><th>출발</th><th>오후반</th><th>출발</th><th></th></tr></thead><tbody>${list.map((r,i)=>`<tr><td>${i+1}</td><td>${e(core.carShort(r.car))}</td><td>${e(r.route)}</td><td>${e(r.seq)}</td><td>${e(r.am_name||'')}</td><td>${e(core.fmtTime(r.am_time))}</td><td>${e(r.pm_name||'')}</td><td>${e(core.fmtTime(r.pm_time))}</td><td><button class="btn secondary" data-rowedit="${dayRows.indexOf(r)}">기사 변경</button></td></tr>`).join('')||'<tr><td colspan="9">조건에 맞는 줄이 없습니다.</td></tr>'}</tbody></table>`;
+   const changes=[];dayRows.forEach(r=>{const c=chgOf(r),when=r.edited_at?new Date(r.edited_at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+    if(c.am)changes.push(`<li>${e(r.route)}번 ${e(r.seq)}순번 · 오전 <b>${e(r.am_orig||'없음')}</b> → <b>${e(r.am_name||'없음')}</b> <span class="muted">(${e(when)} ${e(r.edited_by||'')})</span></li>`);
+    if(c.pm)changes.push(`<li>${e(r.route)}번 ${e(r.seq)}순번 · 오후 <b>${e(r.pm_orig||'없음')}</b> → <b>${e(r.pm_name||'없음')}</b> <span class="muted">(${e(when)} ${e(r.edited_by||'')})</span></li>`);});
+   $('#dpSummary').innerHTML=`<p>운행 ${dayRows.length}줄 · 오전반 <b>${am}</b>명 · 오후반 <b>${pm}</b>명 · 휴무자 <b>${off.length}</b>명</p>${changes.length?`<div class="dpChgBox"><b>이 날짜 배차 변경 ${changes.length}건</b> (업로드 원본 대비)<ul>${changes.join('')}</ul></div>`:'<p class="small muted">이 날짜 배차 변경 없음 (업로드 원본 그대로)</p>'}`;
+   $('#dpTable').innerHTML=`<table><thead><tr><th>연번</th><th>차량</th><th>노선</th><th>순번</th><th>오전반</th><th>출발</th><th>오후반</th><th>출발</th><th></th></tr></thead><tbody>${list.map((r,i)=>`<tr${(chgOf(r).am||chgOf(r).pm)?' class="dpChgRow"':''}><td>${i+1}</td><td>${e(core.carShort(r.car))}</td><td>${e(r.route)}</td><td>${e(r.seq)}</td>${nameCell(r.am_name,chgOf(r).am,r.am_orig)}<td>${e(core.fmtTime(r.am_time))}</td>${nameCell(r.pm_name,chgOf(r).pm,r.pm_orig)}<td>${e(core.fmtTime(r.pm_time))}</td><td><button class="btn secondary" data-rowedit="${dayRows.indexOf(r)}">기사 변경</button></td></tr>`).join('')||'<tr><td colspan="9">조건에 맞는 줄이 없습니다.</td></tr>'}</tbody></table>`;
    document.querySelectorAll('[data-rowedit]').forEach(b=>b.onclick=run(()=>editRow(dayRows[Number(b.dataset.rowedit)])));
    $('#dpOff').innerHTML=`<h4>휴무자 (${off.length}명)</h4><p>${off.map(e).join(', ')||'없음'}</p><p class="small muted">휴무자는 앱에 등록된 접속 허용 기사 중 이날 배차에 이름이 없는 사람입니다. 휴직·신규 입사 여부는 구분하지 않습니다.</p>`;
   }
@@ -312,7 +317,8 @@
    const picked=[...document.querySelectorAll('.dpPick:checked')].map(x=>merged[Number(x.dataset.i)]).filter(d=>d&&!d.errors.length);
    if(!picked.length)throw Error('저장할 날짜를 선택하세요.');
    const over=picked.filter(d=>existing.has(d.date));
-   if(over.length&&!confirm(`이미 등록된 ${over.map(d=>core.dateLabel(d.date).md).join(', ')} 배차를 새 파일로 덮어씁니다. 계속할까요?`))return;
+   const lost=over.filter(d=>(existing.get(d.date)||{}).changed>0);
+   if(over.length&&!confirm(`이미 등록된 ${over.map(d=>core.dateLabel(d.date).md).join(', ')} 배차를 새 파일로 덮어씁니다.`+(lost.length?`\n\n⚠ ${lost.map(d=>core.dateLabel(d.date).md+' '+existing.get(d.date).changed+'줄').join(', ')}의 기사 변경 내용과 변경 표시가 사라집니다.`:'')+`\n계속할까요?`))return;
    const source=[...$('#dpFiles').files].map(f=>f.name).join(', ');
    let saved=0;
    for(let i=0;i<picked.length;i+=7){

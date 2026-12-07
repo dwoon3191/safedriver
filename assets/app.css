@@ -53,3 +53,9 @@ input,textarea,select{width:100%;padding:11px 12px;border:1px solid #cbd8e2;bord
 .pipeline-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:18px 0}.pipeline-step{position:relative;background:linear-gradient(145deg,#ffffff,#eef7fb);border:1px solid #d8e7f0;border-radius:16px;padding:16px;display:grid;gap:6px;min-height:120px;box-shadow:0 6px 18px rgba(18,52,77,.05)}.pipeline-step span{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:#155d91;color:#fff;font-weight:800}.pipeline-step b{color:#244a65}.pipeline-step strong{font-size:24px;color:#0f6b9b}.pipeline-step small{color:var(--muted)}.compact-table table{font-size:12px}.compact-table th,.compact-table td{padding:8px 9px}
 @media(max-width:1100px){.pipeline-grid{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:780px){.pipeline-grid{grid-template-columns:1fr}}
+
+.dpChgBox{border:1px solid #f0b429;background:#fff8e1;border-radius:8px;padding:10px 14px;margin:8px 0}
+.dpChgBox ul{margin:6px 0 0 18px;padding:0}
+.dpChgRow{background:#fffbea}
+.dpChgBadge{display:inline-block;background:#e65100;color:#fff;border-radius:10px;padding:0 7px;font-size:11px;font-weight:700;margin-left:4px;vertical-align:middle}
+.dpChgOrig{display:block;font-size:11px;color:#8a6d00}
