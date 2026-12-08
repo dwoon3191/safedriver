@@ -27,10 +27,15 @@ window.MonthlyReports=(()=>{
  }
  function reports(page){
   if(!admin())return driverHome(page);
-  $('#page').innerHTML=`<div class="card"><h3>운행습관 리포트 관리</h3><p>공단 원본 PDF · 월별 보관 · 열람 및 확인 기록</p><div class="toolbar"><label>시작월<input id="mrFrom" type="month"></label><label>종료월<input id="mrTo" type="month"></label>${admin()?`<label>기사<select id="mrUser"><option value="">전체</option>${opts()}</select></label>`:''}<button id="mrFilter" class="btn secondary">조회</button></div><div id="mrSummary"></div></div>${admin()?`<div class="card"><div class="toolbar"><button id="mrVerify" class="btn secondary">③ 선택 자료 내용·계정 검증 완료</button><button id="mrPublish" class="btn primary">④ 선택 자료 게시</button><button id="mrUnpublish" class="btn danger">선택 게시 취소</button><button id="mrExport" class="btn secondary">확인현황 CSV</button><button id="mrSheet" class="btn secondary">월별 서명용지 출력</button></div><p class="small">PDF를 열어 기사명과 분석월을 직접 대조한 뒤 검증 완료를 누르세요. 자동 내용 검증 완료를 의미하지 않습니다.</p></div>`:''}<div class="card"><div class="table-wrap" id="mrTable"></div></div>`;
-  function shown(){return rows.filter(r=>(!$('#mrFrom').value||r.month.slice(0,7)>=$('#mrFrom').value)&&(!$('#mrTo').value||r.month.slice(0,7)<=$('#mrTo').value)&&(!$('#mrUser')?.value||r.user_id===$('#mrUser').value));}
-  function draw(){const list=shown();$('#mrSummary').textContent=`총 ${list.length}건 · 게시 ${list.filter(r=>r.published).length}건 · 서명 완료 ${list.filter(r=>sigOf(r.id)).length}건`;
-   $('#mrTable').innerHTML=`<table><thead><tr>${admin()?'<th><input type="checkbox" id="mrAll" aria-label="전체 선택"></th>':''}<th>기사</th><th>분석월</th><th>파일</th><th>상태</th><th>서명일시</th></tr></thead><tbody>${list.map(r=>`<tr>${admin()?`<td><input type="checkbox" class="mrCheck" value="${r.id}"></td>`:''}<td>${e(r.etas_name)}</td><td>${e(r.month.slice(0,7))}</td><td>${r.has_pdf?`<button class="btn secondary" data-open="${r.id}" data-kind="pdf">PDF 열기</button>`:'PDF 없음'} ${admin()&&r.has_excel?`<button class="btn secondary" data-open="${r.id}" data-kind="excel">(이전) 엑셀</button>`:''}</td><td>${status(r)}</td><td>${!admin()?`<button class="btn primary" data-open="${r.id}" data-kind="pdf">${sigOf(r.id)?'다시 보기':'열어서 서명'}</button>`:e(sigOf(r.id)?new Date(sigOf(r.id).signed_at).toLocaleString('ko-KR'):'-')}</td></tr>`).join('')||'<tr><td colspan="6">해당 월 자료가 없습니다.</td></tr>'}</tbody></table>`;
+  $('#page').innerHTML=`<div class="card"><h3>운행습관 리포트 관리</h3><p>공단 원본 PDF · 월별 보관 · 열람 및 확인 기록</p><div class="toolbar"><label>시작월<input id="mrFrom" type="month"></label><label>종료월<input id="mrTo" type="month"></label>${admin()?`<label>기사<select id="mrUser"><option value="">전체</option>${opts()}</select></label>`:''}<button id="mrFilter" class="btn secondary">조회</button></div><div id="mrSummary"></div></div>${admin()?`<div class="card"><div class="toolbar"><button id="mrVerify" class="btn secondary">③ 선택 자료 내용·계정 검증 완료</button><button id="mrPublish" class="btn primary">④ 선택 자료 게시</button><button id="mrUnpublish" class="btn danger">선택 게시 취소</button><button id="mrDelete" class="btn danger">선택 자료 삭제</button><button id="mrExport" class="btn secondary">확인현황 CSV</button><button id="mrSheet" class="btn secondary">월별 서명용지 출력</button></div><p class="small">PDF를 열어 기사명과 분석월을 직접 대조한 뒤 검증 완료를 누르세요. 자동 내용 검증 완료를 의미하지 않습니다.</p></div>`:''}<div class="card"><div class="table-wrap" id="mrTable"></div></div>`;
+  let stF='';
+  const STS=['미열람','열람(미서명)','서명 완료','게시 대기','검증 대기'];
+  function baseList(){return rows.filter(r=>(!$('#mrFrom').value||r.month.slice(0,7)>=$('#mrFrom').value)&&(!$('#mrTo').value||r.month.slice(0,7)<=$('#mrTo').value)&&(!$('#mrUser')?.value||r.user_id===$('#mrUser').value));}
+  function shown(){return baseList().filter(r=>!stF||status(r)===stF);}
+  function draw(){const all=baseList(),list=shown();
+   $('#mrSummary').innerHTML=`<div class="stChips"><button type="button" class="stChip ${stF?'':'on'}" data-st="">전체 <b>${all.length}</b></button>${STS.map(x=>`<button type="button" class="stChip ${stF===x?'on':''}" data-st="${e(x)}">${e(x)} <b>${all.filter(r=>status(r)===x).length}</b></button>`).join('')}</div><p class="small">${stF?`'${e(stF)}' 상태 ${list.length}건만 표시 중 · `:''}목록 ${list.length}건 (조회 범위 전체 ${all.length}건)</p>`;
+   document.querySelectorAll('.stChip').forEach(b=>b.onclick=()=>{stF=b.dataset.st;draw();});
+   $('#mrTable').innerHTML=`<table><thead><tr>${admin()?'<th><input type="checkbox" id="mrAll" aria-label="전체 선택"></th>':''}<th>기사</th><th>분석월</th><th>파일</th><th>상태</th><th>서명일시</th></tr></thead><tbody>${list.map(r=>`<tr>${admin()?`<td><input type="checkbox" class="mrCheck" value="${r.id}"></td>`:''}<td>${e(r.etas_name)}</td><td>${e(r.month.slice(0,7))}</td><td>${r.has_pdf?`<button class="btn secondary" data-open="${r.id}" data-kind="pdf">PDF 열기</button>`:'PDF 없음'} ${admin()&&r.has_excel?`<button class="btn secondary" data-open="${r.id}" data-kind="excel">(이전) 엑셀</button>`:''}</td><td>${status(r)}</td><td>${!admin()?`<button class="btn primary" data-open="${r.id}" data-kind="pdf">${sigOf(r.id)?'다시 보기':'열어서 서명'}</button>`:e(sigOf(r.id)?new Date(sigOf(r.id).signed_at).toLocaleString('ko-KR'):'-')}</td></tr>`).join('')||'<tr><td colspan="6">해당 조건의 자료가 없습니다.</td></tr>'}</tbody></table>`;
    if($('#mrAll'))$('#mrAll').onchange=ev=>document.querySelectorAll('.mrCheck').forEach(x=>x.checked=ev.target.checked);
    document.querySelectorAll('[data-open]').forEach(b=>b.onclick=run(async()=>{const w=window.open('about:blank','_blank');if(w)w.opener=null;try{const x=await api('download',{id:b.dataset.open,kind:b.dataset.kind});if(!w)throw Error('팝업을 허용한 후 다시 여세요.');w.location=x.url;const r=rows.find(r=>r.id===b.dataset.open);if(!admin())await api('opened',{id:r.id,revision:r.revision});}catch(err){w?.close();throw err;}}));
    document.querySelectorAll('[data-ack]').forEach(b=>b.onclick=run(async()=>{const r=rows.find(r=>r.id===b.dataset.ack);await api('ack',{id:r.id,revision:r.revision});await render(page,ctx);}));
@@ -38,7 +43,16 @@ window.MonthlyReports=(()=>{
   if(admin()){
    const batch=action=>run(async()=>{const ids=[...document.querySelectorAll('.mrCheck:checked')].map(x=>x.value);if(!ids.length)throw Error('자료를 선택하세요.');if(!confirm(action==='verify'?'선택 자료의 PDF 내용과 기사 계정·분석월을 직접 확인했습니까?':'선택한 '+ids.length+'건을 처리할까요?'))return;let errors=[];for(const id of ids)try{await api(action,{id,revision:rows.find(r=>r.id===id).revision});}catch(x){errors.push(id+': '+x.message);}await render(page,ctx);if(errors.length)alert(errors.join('\n'));});
    $('#mrVerify').onclick=batch('verify');$('#mrPublish').onclick=batch('publish');$('#mrUnpublish').onclick=batch('unpublish');
-   $('#mrSheet').onclick=run(async()=>{const m=$('#mrFrom').value||prompt('서명용지를 만들 분석월을 입력하세요. 예: 2026-11');if(!m||!/^\d{4}-\d{2}$/.test(m))return;await sigSheet(m);});
+   $('#mrSheet').onclick=()=>sheetDialog($('#mrFrom').value||[...rows].map(r=>r.month.slice(0,7)).sort().pop()||'');
+   $('#mrDelete').onclick=run(async()=>{
+    const ids=[...document.querySelectorAll('.mrCheck:checked')].map(x=>x.value);if(!ids.length)throw Error('삭제할 자료를 선택하세요.');
+    const sel=ids.map(id=>rows.find(r=>r.id===id)).filter(Boolean);const pub=sel.filter(r=>r.published).length,sg=sel.filter(r=>sigOf(r.id)).length;
+    const names=sel.slice(0,10).map(r=>`${r.etas_name} ${r.month.slice(0,7)}${r.published?' (게시됨)':''}`).join('\n')+(sel.length>10?`\n… 외 ${sel.length-10}건`:'');
+    if(!confirm(`다음 ${sel.length}건을 완전히 삭제합니다.\nPDF 파일·열람 기록·서명 기록이 함께 삭제되며 되돌릴 수 없습니다.\n\n${names}`))return;
+    if(pub||sg){const t=prompt(`게시된 자료 ${pub}건, 서명된 자료 ${sg}건이 포함되어 있습니다.\n기사 화면에서도 사라지고 서명도 삭제됩니다.\n계속하려면 '삭제'를 입력하세요.`);if(t==null||t.trim()!=='삭제'){ctx.toast('삭제를 취소했습니다.');return;}}
+    let ok=0,fail=[],orphan=0;for(const r of sel){try{const x=await api('report_delete',{id:r.id});ok++;if(x.file_cleanup_failed)orphan++;}catch(err){fail.push(`${r.etas_name} ${r.month.slice(0,7)}: ${err.message}`);}}
+    await render(page,ctx);ctx.toast(`${ok}건 삭제했습니다.${orphan?` (파일 정리 실패 ${orphan}건: 목록에서는 삭제됨)`:''}`);if(fail.length)alert(fail.join('\n'));
+   });
    $('#mrExport').onclick=()=>csv('월별_확인현황.csv',[['기사','분석월','상태','열람일','서명일시'],...shown().map(r=>[r.etas_name,r.month,status(r),r.opened_at,sigOf(r.id)?.signed_at||''])]);
   }
  }
@@ -49,10 +63,10 @@ window.MonthlyReports=(()=>{
   const done=sigOf(r.id);
   const doneHtml=sg=>`<div class="sg-done"><b>✓ 확인·서명 완료</b> <span>${e(new Date(sg.signed_at).toLocaleString('ko-KR'))}</span>${sg.strokes?`<div class="sg-mini">${sigSvg(sg.strokes,200,60)}</div>`:''}<p class="sg-note">리포트가 교체되면 서명이 무효가 되어 다시 서명해야 합니다.</p></div>`;
   if(done){box.innerHTML=doneHtml(done);return;}
-  box.innerHTML=`<button class="sg-open" type="button">확인 및 서명하기</button><div class="sg-panel" hidden><label class="sg-ck"><input type="checkbox" id="sgCk" disabled><span>${e(CONSENT)}</span></label><p class="sg-hint" id="sgHint">리포트를 끝까지 내려서 본 뒤 체크할 수 있습니다.</p><div class="sg-padwrap"><canvas id="sgPad" class="sg-pad"></canvas><div class="sg-ph" id="sgPh">여기에 손가락으로 서명</div></div><div class="sg-btns"><button type="button" class="sg-b" id="sgClear">다시 쓰기</button><button type="button" class="sg-b sg-go" id="sgSubmit" disabled>서명 제출</button></div><p class="sg-note">제출하면 수정할 수 없습니다.</p></div>`;
+  box.innerHTML=`<button class="sg-open" type="button">확인 및 서명하기</button><div class="sg-panel" hidden><label class="sg-ck"><input type="checkbox" id="sgCk" checked><span>${e(CONSENT)}</span></label><p class="sg-hint" id="sgHint"></p><div class="sg-padwrap"><canvas id="sgPad" class="sg-pad"></canvas><div class="sg-ph" id="sgPh">여기에 손가락으로 서명</div></div><div class="sg-btns"><button type="button" class="sg-b" id="sgClear">다시 쓰기</button><button type="button" class="sg-b sg-go" id="sgSubmit" disabled>서명 제출</button></div><p class="sg-note">제출하면 수정할 수 없습니다.</p></div>`;
   const panel=box.querySelector('.sg-panel'),ck=box.querySelector('#sgCk'),hint=box.querySelector('#sgHint'),cv=box.querySelector('#sgPad'),ph=box.querySelector('#sgPh'),go=box.querySelector('#sgSubmit');
   let strokes=[],cur=null,atEnd=false,pts=0;
-  const refresh=()=>{ck.disabled=!atEnd;if(atEnd)hint.textContent='';go.disabled=!(ck.checked&&pts>=8);};
+  const refresh=()=>{ck.disabled=false;hint.textContent='';go.disabled=!(ck.checked&&pts>=8);};
   const scrollers=[].concat(bodies);
   const checkEnd=()=>{if(scrollers.some(b=>b.offsetParent!==null&&b.scrollTop+b.clientHeight>=b.scrollHeight-60)){atEnd=true;refresh();}};
   scrollers.forEach(b=>b.addEventListener('scroll',checkEnd,{passive:true}));setTimeout(checkEnd,1500);setTimeout(checkEnd,4000);
@@ -75,12 +89,27 @@ window.MonthlyReports=(()=>{
    const sg=sigOf(r.id)||{signed_at:new Date().toISOString(),strokes};box.innerHTML=doneHtml(sg);ctx.toast('서명이 저장되었습니다.');
   });
  }
- async function sigSheet(m){
+ function sheetDialog(defMonth){
+  let o=document.getElementById('sigOpt');if(o)o.remove();
+  o=document.createElement('div');o.id='sigOpt';o.className='so-back';
+  o.innerHTML=`<div class="so-box" role="dialog" aria-label="서명용지 출력 설정"><h3>월별 서명용지 출력</h3><label>분석월 <input type="month" id="soMonth" value="${e(defMonth)}"></label><fieldset><legend>출력 대상</legend><label><input type="radio" name="soScope" value="all" checked> 전체 (서명 완료자는 서명이 인쇄됨)</label><label><input type="radio" name="soScope" value="unsigned"> 미서명자만 (이름만 나오는 빈 서명칸 · 현장 서명용)</label><label><input type="radio" name="soScope" value="signed"> 서명 완료자만</label></fieldset><div class="so-btns"><button class="btn primary" id="soGo">용지 만들기</button><button class="btn secondary" id="soCancel">취소</button></div></div>`;
+  document.body.appendChild(o);
+  o.querySelector('#soCancel').onclick=()=>o.remove();
+  o.querySelector('#soGo').onclick=run(async()=>{const m=o.querySelector('#soMonth').value;if(!/^\d{4}-\d{2}$/.test(m))throw Error('분석월을 선택하세요.');const scope=o.querySelector('input[name=soScope]:checked').value;await sigSheet(m,scope);o.remove();});
+ }
+ async function sigSheet(m,scope='all'){
   const res=await api('sign_sheet',{month:m+'-01'});
-  const rowsS=res.rows||[];const done=rowsS.filter(x=>x.strokes).length;
+  const allRows=res.rows||[];const done=allRows.filter(x=>x.strokes).length;
+  const rowsS=allRows.filter(x=>scope==='unsigned'?!x.strokes:scope==='signed'?!!x.strokes:true);
+  const label={all:'전체',unsigned:'미서명자만',signed:'서명 완료자만'}[scope];
+  const PER=15,PAGE=PER*2,pages=Math.max(1,Math.ceil(rowsS.length/PAGE));
+  const when=t=>new Date(t).toLocaleString('ko-KR',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
+  const col=(list,start)=>`<table class="ss-t2"><thead><tr><th>번호</th><th>기사명</th><th>서명</th><th>서명일시</th></tr></thead><tbody>${list.map((x,i)=>`<tr><td>${start+i+1}</td><td>${e(x.name)}</td><td>${x.strokes?sigSvg(x.strokes,'100%','13.5mm','#000'):''}</td><td class="ss-d">${x.signed_at?e(when(x.signed_at)):(scope==='all'?'미서명':'')}</td></tr>`).join('')}</tbody></table>`;
+  const pageHtml=Array.from({length:pages},(_,p)=>{const base=p*PAGE,chunk=rowsS.slice(base,base+PAGE);
+   return `<section class="ss-page"><div class="ss-head"><b>${e(monthLabel(m))} 운행습관 리포트 확인 서명용지${scope==='all'?'':' ('+label+')'}</b><span>${p+1} / ${pages}쪽</span></div><p class="ss-cons">${e(CONSENT)}</p><div class="ss-cols">${col(chunk.slice(0,PER),base)}${chunk.length>PER?col(chunk.slice(PER),base+PER):'<div class="ss-t2"></div>'}</div></section>`;}).join('');
   let o=document.getElementById('sigSheet');if(o)o.remove();
   o=document.createElement('div');o.id='sigSheet';
-  o.innerHTML=`<div class="ss-bar"><b>${e(monthLabel(m))} 운행리포트 확인 서명용지 (${done}/${rowsS.length}명 서명)</b><button class="btn primary" id="ssPrint">인쇄 / PDF 저장</button><button class="btn secondary" id="ssClose">닫기</button></div><h2 class="ss-title">${e(monthLabel(m))} 운행습관 리포트 확인 서명용지</h2><p class="ss-cons">확인 문구: ${e(CONSENT)}</p><table class="ss-t"><thead><tr><th>번호</th><th>기사명</th><th>서명</th><th>서명일시</th></tr></thead><tbody>${rowsS.map((x,i)=>`<tr><td>${i+1}</td><td>${e(x.name)}</td><td>${x.strokes?sigSvg(x.strokes,180,54,'#000'):''}</td><td>${x.signed_at?e(new Date(x.signed_at).toLocaleString('ko-KR')):'미서명'}</td></tr>`).join('')||'<tr><td colspan="4">해당 월 게시된 리포트가 없습니다.</td></tr>'}</tbody></table>`;
+  o.innerHTML=`<div class="ss-bar"><b>${e(monthLabel(m))} 확인 서명용지 · ${e(label)} ${rowsS.length}명 · ${pages}쪽 (서명 완료 ${done}/${allRows.length}명)</b><button class="btn primary" id="ssPrint">인쇄 / PDF 저장</button><button class="btn secondary" id="ssClose">닫기</button></div>${rowsS.length?pageHtml:'<p class="ss-empty">해당하는 기사가 없습니다.</p>'}`;
   document.body.appendChild(o);document.body.classList.add('ss-on');
   o.querySelector('#ssClose').onclick=()=>{o.remove();document.body.classList.remove('ss-on');};
   o.querySelector('#ssPrint').onclick=()=>window.print();
@@ -146,9 +175,37 @@ window.MonthlyReports=(()=>{
   document.querySelectorAll('[data-delete]').forEach(b=>b.onclick=run(async()=>{if(confirm('로그인을 차단하고 기존 세션을 종료합니다. 과거 자료는 보존합니다. 진행할까요?')){await api('user_delete',{id:b.dataset.delete});await render('drivers',ctx);}}));
   document.querySelectorAll('[data-reset]').forEach(b=>b.onclick=run(async()=>{if(confirm('기존 방식대로 초기 비밀번호 1111로 초기화할까요?')){await ctx.rpc('admin_reset_password',{p_token:ctx.token(),p_user_id:b.dataset.reset});ctx.toast('초기화 완료. 첫 로그인 시 변경해야 합니다.');}}));
  }
+ async function convo(id,box,onChange){
+  const messages=await api('messages',{user_id:id});
+  box.innerHTML=`<div>${messages.map(m=>`<article class="card"><b>${e(m.author_name)} · ${e(m.kind)} ${m.internal?'[관리자 내부]':''}</b><small> ${e(new Date(m.created_at).toLocaleString('ko-KR'))}</small>${admin()&&m.author_id===ctx.state.session.user_id?` <button class="btn danger" data-msgdel="${m.id}">삭제</button>`:''}<p style="white-space:pre-wrap">${e(m.body)}</p></article>`).join('')||'<p>등록된 대화가 없습니다.</p>'}</div><label>관련 리포트<select id="msgReport"><option value="">일반 대화</option>${rows.filter(r=>r.user_id===id).map(r=>`<option value="${r.id}">${e(monthLabel(r.month))}</option>`).join('')}</select></label>${admin()?'<label>분류<select id="msgKind"><option>피드백</option><option>민원</option><option>사고</option><option>지도</option></select></label><label><input type="checkbox" id="msgInternal">관리자 내부 메모 (기사에게 숨김)</label>':''}<textarea id="msgText" maxlength="5000" rows="4" placeholder="${admin()?'피드백 내용을 입력하세요':'관리자에게 전할 내용을 입력하세요'}"></textarea><button id="msgSend" class="btn primary">${admin()?'기록 저장':'보내기'}</button>`;
+  box.querySelectorAll('[data-msgdel]').forEach(b=>b.onclick=run(async()=>{if(!confirm('이 피드백을 삭제할까요? 삭제하면 기사 화면에서도 사라지며 되돌릴 수 없습니다.'))return;await api('message_delete',{id:b.dataset.msgdel});ctx.toast('삭제했습니다.');await convo(id,box,onChange);if(onChange)await onChange();}));
+  box.querySelector('#msgSend').onclick=run(async()=>{await api('message_add',{user_id:id,report_id:box.querySelector('#msgReport').value||null,body:box.querySelector('#msgText').value,internal:box.querySelector('#msgInternal')?.checked||false,kind:box.querySelector('#msgKind')?.value||'피드백'});await convo(id,box,onChange);if(onChange)await onChange();});
+ }
  async function feedback(){
-  $('#page').innerHTML=`<div class="card"><h3>${admin()?'기사별 피드백 대화창':'피드백 대화창'}</h3>${admin()?'':'<p class="muted">관리자와 주고받는 피드백입니다.</p>'}${admin()?`<label>기사<select id="msgUser"><option value="">선택</option>${opts()}</select></label>`:''}<div id="msgBody"></div></div>`;
-  const load=async()=>{const id=admin()?$('#msgUser').value:ctx.state.session.user_id;if(!id)return;const messages=await api('messages',{user_id:id});$('#msgBody').innerHTML=`<div>${messages.map(m=>`<article class="card"><b>${e(m.author_name)} · ${e(m.kind)} ${m.internal?'[관리자 내부]':''}</b><small> ${e(new Date(m.created_at).toLocaleString('ko-KR'))}</small>${admin()&&m.author_id===ctx.state.session.user_id?` <button class="btn danger" data-msgdel="${m.id}">삭제</button>`:''}<p style="white-space:pre-wrap">${e(m.body)}</p></article>`).join('')||'<p>등록된 대화가 없습니다.</p>'}</div><label>관련 리포트<select id="msgReport"><option value="">일반 대화</option>${rows.filter(r=>r.user_id===id).map(r=>`<option value="${r.id}">${e(monthLabel(r.month))}</option>`).join('')}</select></label>${admin()?'<label>분류<select id="msgKind"><option>피드백</option><option>민원</option><option>사고</option><option>지도</option></select></label><label><input type="checkbox" id="msgInternal">관리자 내부 메모 (기사에게 숨김)</label>':''}<textarea id="msgText" maxlength="5000" rows="4" placeholder="${admin()?'피드백 내용을 입력하세요':'관리자에게 전할 내용을 입력하세요'}"></textarea><button id="msgSend" class="btn primary">${admin()?'기록 저장':'보내기'}</button>`;document.querySelectorAll('[data-msgdel]').forEach(b=>b.onclick=run(async()=>{if(!confirm('이 피드백을 삭제할까요? 삭제하면 기사 화면에서도 사라지며 되돌릴 수 없습니다.'))return;await api('message_delete',{id:b.dataset.msgdel});ctx.toast('삭제했습니다.');await load();}));$('#msgSend').onclick=run(async()=>{await api('message_add',{user_id:id,report_id:$('#msgReport').value||null,body:$('#msgText').value,internal:$('#msgInternal')?.checked||false,kind:$('#msgKind')?.value||'피드백'});await load();});};if(admin())$('#msgUser').onchange=run(load);else await load();
+  if(!admin()){
+   $('#page').innerHTML=`<div class="card"><h3>피드백 대화창</h3><p class="muted">관리자와 주고받는 피드백입니다.</p><div id="msgBody"></div></div>`;
+   return convo(ctx.state.session.user_id,$('#msgBody'));
+  }
+  let threads=await api('thread_list').catch(()=>[]),sel='',flt='',q='';
+  const tOf=id=>threads.find(t=>t.user_id===id);
+  const nm=u=>u.etas_name||u.display_name;
+  const ago=t=>{const d=new Date(t),n=new Date(),df=Math.round((new Date(n.getFullYear(),n.getMonth(),n.getDate())-new Date(d.getFullYear(),d.getMonth(),d.getDate()))/86400000);return df<=0?d.toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false}):df===1?'어제':d.toLocaleDateString('ko-KR',{month:'numeric',day:'numeric'});};
+  $('#page').innerHTML=`<div class="card"><h3>기사별 피드백 대화창</h3><p class="small" id="fbSum"></p><div class="stChips" id="fbChips"></div><input id="fbSearch" class="fbSearch" type="search" placeholder="기사 이름 검색" autocomplete="off"><div class="fbWrap"><div class="fbList" id="fbList"></div><div class="fbConvo" id="msgBody"><p class="muted">왼쪽 목록에서 기사를 선택하면 대화가 열립니다.</p></div></div></div>`;
+  function drawList(){
+   const withMsg=users.filter(u=>tOf(u.id)),newN=withMsg.filter(u=>tOf(u.id).new_count>0).length;
+   $('#fbSum').textContent=`새 글 ${newN}명 · 피드백 있는 기사 ${withMsg.length}명 · 전체 ${users.length}명`;
+   $('#fbChips').innerHTML=[['','전체'],['has','피드백 있음'],['new','새 글']].map(([k,l])=>`<button type="button" class="stChip ${flt===k?'on':''}" data-f="${k}">${l} <b>${k==='new'?newN:k==='has'?withMsg.length:users.filter(u=>tOf(u.id)||u.employment==='재직').length}</b></button>`).join('');
+   $('#fbChips').querySelectorAll('.stChip').forEach(b=>b.onclick=()=>{flt=b.dataset.f;drawList();});
+   const needle=norm(q).toLowerCase();
+   const list=users.filter(u=>{const t=tOf(u.id);if(flt==='new'&&!(t&&t.new_count>0))return false;if(flt==='has'&&!t)return false;if(!flt&&!t&&u.employment!=='재직')return false;return !needle||(nm(u)+' '+u.display_name+' '+u.login_id).toLowerCase().includes(needle);})
+    .sort((a,b)=>{const ta=tOf(a.id),tb=tOf(b.id),na=ta&&ta.new_count>0?1:0,nb=tb&&tb.new_count>0?1:0;if(na!==nb)return nb-na;if(!!ta!==!!tb)return ta?-1:1;if(ta&&tb)return String(tb.last_at).localeCompare(String(ta.last_at));return nm(a).localeCompare(nm(b),'ko');});
+   $('#fbList').innerHTML=list.map(u=>{const t=tOf(u.id);return `<button type="button" class="fbRow ${u.id===sel?'sel':''} ${t&&t.new_count>0?'isnew':''} ${t?'':'none'}" data-u="${u.id}"><span class="fbTop"><span class="fbName">${e(nm(u))}</span>${t&&t.new_count>0?`<span class="fbNew">새 글 ${t.new_count}</span>`:''}${t?`<span class="fbCnt">${t.total}건</span><span class="fbTime">${e(ago(t.last_at))}</span>`:'<span class="fbCnt">피드백 없음</span>'}</span>${t?`<span class="fbPrev">${t.last_internal?'[내부] ':t.last_by_driver?'[기사] ':'[관리자] '}${e(t.last_body)}</span>`:''}</button>`;}).join('')||'<p class="muted" style="padding:10px">해당하는 기사가 없습니다.</p>';
+   $('#fbList').querySelectorAll('.fbRow').forEach(b=>b.onclick=run(()=>openThread(b.dataset.u)));
+  }
+  const refresh=async()=>{threads=await api('thread_list').catch(()=>threads);const t=tOf(sel);if(t&&t.new_count>0){await api('thread_read',{user_id:sel}).catch(()=>{});t.new_count=0;}drawList();};
+  async function openThread(id){sel=id;const t=tOf(id);await convo(id,$('#msgBody'),refresh);if(t&&t.new_count>0){await api('thread_read',{user_id:id}).catch(()=>{});t.new_count=0;}drawList();if(window.innerWidth<800)$('#msgBody').scrollIntoView({block:'start',behavior:'smooth'});}
+  $('#fbSearch').oninput=ev=>{q=ev.target.value;drawList();};
+  drawList();
  }
  return {render};
 })();
