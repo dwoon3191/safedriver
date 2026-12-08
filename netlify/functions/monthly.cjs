@@ -1,6 +1,7 @@
 const {createHash,randomUUID}=require('node:crypto');
-const ALLOWED=new Set(['list','users','user_save','user_delete','prepare','verify','publish','unpublish','ack','opened','messages','message_add','upload','download','link_all','link_one','open_ack','dp_upload','dp_days','dp_day','dp_mine','download_bytes','message_delete','dp_row_set']);
+const ALLOWED=new Set(['list','users','user_save','user_delete','prepare','verify','publish','unpublish','ack','opened','messages','message_add','upload','download','link_all','link_one','open_ack','dp_upload','dp_days','dp_day','dp_mine','download_bytes','message_delete','dp_row_set','sign','sign_status','sign_sheet']);
 const V2=new Set(['link_all','link_one','open_ack','message_delete']);
+const V3=new Set(['sign','sign_status','sign_sheet']);
 const DP=new Set(['dp_upload','dp_days','dp_day','dp_mine','dp_row_set']);
 const BUCKET='driver-monthly-private';
 exports.handler=async event=>{
@@ -18,8 +19,10 @@ exports.handler=async event=>{
   }
   const rpc=(a,d)=>request('/rest/v1/rpc/mr_api',{p_token:token,p_action:a,p_data:d});
   const rpc2=(a,d)=>request('/rest/v1/rpc/mr_api2',{p_token:token,p_action:a,p_data:d});
+  const rpc3=(a,d)=>request('/rest/v1/rpc/mr_api3',{p_token:token,p_action:a,p_data:d});
   const rpcDp=(a,d)=>request('/rest/v1/rpc/dp_api',{p_token:token,p_action:a,p_data:d});
   if(V2.has(action))return reply(200,await rpc2(action,data));
+  if(V3.has(action))return reply(200,await rpc3(action,data));
   if(DP.has(action))return reply(200,await rpcDp(action.slice(3),data));
   if(action==='download_bytes'){
    // Same permission check as 'download'; the PDF is returned through this same-origin function so the
