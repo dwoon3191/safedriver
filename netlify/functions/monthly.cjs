@@ -1,7 +1,7 @@
 const {createHash,randomUUID}=require('node:crypto');
-const ALLOWED=new Set(['list','users','user_save','user_delete','prepare','verify','publish','unpublish','ack','opened','messages','message_add','upload','download','link_all','link_one','open_ack','dp_upload','dp_days','dp_day','dp_mine','download_bytes','message_delete','dp_row_set','sign','sign_status','sign_sheet']);
+const ALLOWED=new Set(['list','users','user_save','user_delete','prepare','verify','publish','unpublish','ack','opened','messages','message_add','upload','download','link_all','link_one','open_ack','dp_upload','dp_days','dp_day','dp_mine','download_bytes','message_delete','dp_row_set','sign','sign_status','sign_sheet','report_delete','thread_list','thread_read']);
 const V2=new Set(['link_all','link_one','open_ack','message_delete']);
-const V3=new Set(['sign','sign_status','sign_sheet']);
+const V3=new Set(['sign','sign_status','sign_sheet','thread_list','thread_read']);
 const DP=new Set(['dp_upload','dp_days','dp_day','dp_mine','dp_row_set']);
 const BUCKET='driver-monthly-private';
 exports.handler=async event=>{
@@ -23,6 +23,19 @@ exports.handler=async event=>{
   const rpcDp=(a,d)=>request('/rest/v1/rpc/dp_api',{p_token:token,p_action:a,p_data:d});
   if(V2.has(action))return reply(200,await rpc2(action,data));
   if(V3.has(action))return reply(200,await rpc3(action,data));
+  if(action==='report_delete'){
+   // DB row first (admin check + audit happen there), then the stored files of every revision of that report.
+   const r=await rpc3('report_delete',{id:data.id});
+   let left=0;
+   try{
+    const found=new Set(r.paths||[]);
+    const list=await request(`/storage/v1/object/list/${BUCKET}`,{prefix:`${r.user_id}/${r.id}`,limit:100,offset:0});
+    for(const o of Array.isArray(list)?list:[])if(o?.name)found.add(`${r.user_id}/${r.id}/${o.name}`);
+    const paths=[...found].filter(x=>typeof x==='string'&&x.startsWith(r.user_id+'/'));
+    if(paths.length)await request(`/storage/v1/object/${BUCKET}`,{prefixes:paths},'DELETE');
+   }catch(err){left=1;}
+   return reply(200,{ok:true,file_cleanup_failed:!!left});
+  }
   if(DP.has(action))return reply(200,await rpcDp(action.slice(3),data));
   if(action==='download_bytes'){
    // Same permission check as 'download'; the PDF is returned through this same-origin function so the
