@@ -59,3 +59,11 @@ input,textarea,select{width:100%;padding:11px 12px;border:1px solid #cbd8e2;bord
 .dpChgRow{background:#fffbea}
 .dpChgBadge{display:inline-block;background:#e65100;color:#fff;border-radius:10px;padding:0 7px;font-size:11px;font-weight:700;margin-left:4px;vertical-align:middle}
 .dpChgOrig{display:block;font-size:11px;color:#8a6d00}
+
+/* v2.4.0 monthly signature sheet (admin) */
+#sigSheet{position:fixed;inset:0;z-index:11000;background:#fff;overflow:auto;padding:16px}
+#sigSheet .ss-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.ss-title{text-align:center;margin:8px 0}.ss-cons{text-align:center;margin:0 0 12px;color:#333}
+.ss-t{width:100%;border-collapse:collapse}.ss-t th,.ss-t td{border:1px solid #444;padding:4px 8px;text-align:center;height:58px}
+.ss-t thead{display:table-header-group}.ss-t tr{page-break-inside:avoid}
+@media print{body.ss-on>*:not(#sigSheet){display:none!important}#sigSheet{position:static;padding:0;overflow:visible}#sigSheet .ss-bar{display:none}}
