@@ -256,6 +256,7 @@
   }
 
   // ---- Home screen / history (back button) ----
+  const ttOn = () => !!(window.TimetableUI && window.TimetableUI.enabled());
   const hasHome = () => !!window.HomeUI && state.session && state.session.role !== 'admin';
   const baseHomePage = () => hasHome() ? 'home' : (state.session.role === 'admin' ? 'dashboard' : 'work');
   function initHistory(base) {
@@ -323,11 +324,11 @@
   function buildNav() {
     document.body.classList.toggle('driver-mode', state.session.role !== 'admin');
     const admin = [
-      ['dashboard', '▦ 운행습관 리포트'], ['dpadmin', '▤ 배차 관리'], ['collector', '● 수집·등록'],
+      ['dashboard', '▦ 운행습관 리포트'], ['dpadmin', '▤ 배차 관리'], ...(ttOn() ? [['ttadmin', '◷ 운행보고 현황']] : []), ['collector', '● 수집·등록'],
       ['drivers', '♙ 기사 계정'], ['feedback', '◫ 피드백 대화창'],
       ['acks', '✓ 확인현황'], ['audit', '◷ 작업이력'], ['notices', '✎ 알림장 관리'], ['settings', '⚙ 설정']
     ];
-    const driver = [...(window.HomeUI ? [['home', '⌂ 홈']] : []), ['work', '▤ 오늘 근무'], ['dashboard', '▦ 운행습관 리포트'], ['feedback', '◫ 피드백 대화창'], ['settings', '⚙ 비밀번호/정보']];
+    const driver = [...(window.HomeUI ? [['home', '⌂ 홈']] : []), ['work', ttOn() ? '▤ 근무배차' : '▤ 오늘 근무'], ...(ttOn() ? [['drvtt', '◷ 운행시간표']] : []), ['dashboard', '▦ 운행습관 리포트'], ['feedback', '◫ 피드백 대화창'], ['settings', ttOn() ? '⚙ 내 정보' : '⚙ 비밀번호/정보']];
     $('#nav').innerHTML = (state.session.role === 'admin' ? admin : driver)
       .map(([id, title]) => `<button class="nav-btn" data-page="${id}">${title}</button>`)
       .join('');
@@ -371,13 +372,15 @@
       audit: '작업 이력',
       history: '나의 운행이력',
       home: '홈',
+      drvtt: '운행시간표',
+      ttadmin: '운행보고 현황',
       notices: '알림장 관리',
       settings: '설정',
     };
     $('#pageTitle').textContent = titles[page] || page;
     $('#pageSubtitle').textContent = '대운교통 · 운행습관 리포트 · 피드백';
     $('#topActions').innerHTML = '';
-    const monthlyTitles={work:'오늘 근무',dpadmin:'배차 관리',dashboard:'운행습관 리포트',collector:'공단 보고서 수집·등록',drivers:'기사 계정·공단 연결',feedback:'피드백 대화창',acks:'월별 확인현황'};
+    const monthlyTitles={work:ttOn()?'근무배차':'오늘 근무',dpadmin:'배차 관리',dashboard:'운행습관 리포트',collector:'공단 보고서 수집·등록',drivers:'기사 계정·공단 연결',feedback:'피드백 대화창',acks:'월별 확인현황'};
     if(monthlyTitles[page]) $('#pageTitle').textContent=monthlyTitles[page];
     renderPage(page).catch(error => {
       $('#page').innerHTML = `<div class="notice warn">${esc(error.message)}</div>`;
@@ -389,6 +392,9 @@
   async function renderPage(page) {
     if(['home','notices'].includes(page) && window.HomeUI) {
       return window.HomeUI.render(page,{state,token,rpc,toast,openModal,closeModal});
+    }
+    if(['drvtt','ttadmin'].includes(page) && window.TimetableUI) {
+      return window.TimetableUI.render(page,{state,token,rpc,toast,openModal,closeModal});
     }
     if(['work','dpadmin'].includes(page)) {
       return window.Dispatch.render(page,{state,token,rpc,toast,openModal,closeModal});

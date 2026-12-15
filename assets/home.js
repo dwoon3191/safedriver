@@ -8,6 +8,7 @@ window.HomeUI=(()=>{
   work:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="15" rx="3"/><path d="M4 11h16M8 21l1-3M16 21l-1-3"/><circle cx="8.5" cy="14.5" r=".8" fill="currentColor"/><circle cx="15.5" cy="14.5" r=".8" fill="currentColor"/></svg>',
   report:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>',
   fb:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>',
+  tt:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg>',
   set:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>'};
  const md=t=>{const d=new Date(t);return `${d.getMonth()+1}/${d.getDate()}`;};
  const tile=(page,cls,icon,title,sub,badge,alertText)=>`<button type="button" class="hm-tile ${cls}" data-p="${page}">${badge?`<span class="hm-bd">${e(badge)}</span>`:''}<span class="hm-ic">${ICON[icon]}</span><b>${title}</b><small>${sub}</small>${alertText?`<span class="hm-al"><i>●</i> ✍ ${e(alertText)}</span>`:''}</button>`;
@@ -15,6 +16,7 @@ window.HomeUI=(()=>{
  /* ---------- driver home ---------- */
  function renderHome(my){
   showAll=false;
+  const NEW=!!(window.TimetableUI&&window.TimetableUI.enabled());
   const name=ctx.state.session.display_name||'';
   const today=new Date().toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'short'});
   function draw(d){
@@ -22,12 +24,18 @@ window.HomeUI=(()=>{
    const shown=showAll?list:list.slice(0,5);
    $('#page').innerHTML=`<div class="hm-wrap">
     <div class="hm-hdr"><div class="hm-r1"><span>대운교통 SafeDrive</span><button type="button" class="hm-lg" id="hmLogout">로그아웃</button></div><h1>${e(name)} 기사님,<br>안녕하세요</h1><p>${e(today)}</p></div>
-    <div class="hm-grid">
+    ${NEW?`<div class="hm-grid hm-s">
+     ${tile('work','c1','work','근무배차','오늘 내 배차 · 차량')}
+     ${tile('drvtt','c5','tt','운행시간표','시간표 · 운행 보고')}
+     ${tile('dashboard','c2 s','report','운행습관 리포트','열람 · 서명',d&&d.new_reports>0?`새 리포트 ${d.new_reports}`:'',d&&d.unsigned>0?`서명 필요 ${d.unsigned}건`:'')}
+     ${tile('feedback','c3 s','fb','피드백 대화창','관리자와 대화',d&&d.new_feedback>0?`새 글 ${d.new_feedback}`:'')}
+     ${tile('settings','c4 s','set','내 정보','비밀번호 · 계정')}
+    </div>`:`<div class="hm-grid">
      ${tile('work','c1','work','오늘 근무','배차 정보')}
      ${tile('dashboard','c2','report','운행습관 리포트','열람 · 서명',d&&d.new_reports>0?`새 리포트 ${d.new_reports}`:'',d&&d.unsigned>0?`서명 필요 ${d.unsigned}건`:'')}
      ${tile('feedback','c3','fb','피드백 대화창','관리자와 대화',d&&d.new_feedback>0?`새 글 ${d.new_feedback}`:'')}
      ${tile('settings','c4','set','비밀번호 · 정보','내 계정')}
-    </div>
+    </div>`}
     <div class="hm-nb"><div class="hm-nbh"><b>알림장</b><span>회사 안내</span></div>
      ${d?(shown.map(n=>`<div class="hm-ni" data-n="${n.id}"><div class="hm-nt">${n.pinned?'<span class="hm-pin">중요</span>':''}<b>${e(n.title)}</b>${n.is_new?'<span class="hm-new"></span>':''}<span class="hm-dt">${md(n.created_at)}</span></div><div class="hm-nbody">${e(n.body)}</div></div>`).join('')||'<div class="hm-empty">등록된 안내가 없습니다.</div>')
         +(list.length>5&&!showAll?`<button type="button" class="hm-more" id="hmMore">전체 보기 (${list.length}개)</button>`:''):'<div class="hm-empty">불러오는 중…</div>'}
