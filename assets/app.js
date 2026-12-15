@@ -324,9 +324,9 @@
   function buildNav() {
     document.body.classList.toggle('driver-mode', state.session.role !== 'admin');
     const admin = [
-      ['dashboard', '▦ 운행습관 리포트'], ['dpadmin', '▤ 배차 관리'], ...(ttOn() ? [['ttadmin', '◷ 운행보고 현황']] : []), ['collector', '● 수집·등록'],
-      ['drivers', '♙ 기사 계정'], ['feedback', '◫ 피드백 대화창'],
-      ['acks', '✓ 확인현황'], ['audit', '◷ 작업이력'], ['notices', '✎ 알림장 관리'], ['settings', '⚙ 설정']
+      ['drivers', '♙ 기사 계정'], ['dpadmin', '▤ 배차 관리'], ...(ttOn() ? [['ttadmin', '◷ 운행보고 현황']] : []),
+      ['dashboard', '▦ 운행습관 리포트'], ['collector', '● 수집·등록'], ['feedback', '◫ 피드백 대화창'],
+      ['notices', '✎ 알림장 관리'], ['acks', '✓ 확인현황'], ['audit', '◷ 작업이력'], ['settings', '⚙ 설정']
     ];
     const driver = [...(window.HomeUI ? [['home', '⌂ 홈']] : []), ['work', ttOn() ? '▤ 근무배차' : '▤ 오늘 근무'], ...(ttOn() ? [['drvtt', '◷ 운행시간표']] : []), ['dashboard', '▦ 운행습관 리포트'], ['feedback', '◫ 피드백 대화창'], ['settings', ttOn() ? '⚙ 내 정보' : '⚙ 비밀번호/정보']];
     $('#nav').innerHTML = (state.session.role === 'admin' ? admin : driver)

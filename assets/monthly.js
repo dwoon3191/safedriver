@@ -192,7 +192,7 @@ window.MonthlyReports=(()=>{
   const tOf=id=>threads.find(t=>t.user_id===id);
   const nm=u=>u.etas_name||u.display_name;
   const ago=t=>{const d=new Date(t),n=new Date(),df=Math.round((new Date(n.getFullYear(),n.getMonth(),n.getDate())-new Date(d.getFullYear(),d.getMonth(),d.getDate()))/86400000);return df<=0?d.toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false}):df===1?'어제':d.toLocaleDateString('ko-KR',{month:'numeric',day:'numeric'});};
-  $('#page').innerHTML=`<div class="card"><h3>기사별 피드백 대화창</h3><p class="small" id="fbSum"></p><div class="stChips" id="fbChips"></div><input id="fbSearch" class="fbSearch" type="search" placeholder="기사 이름 검색" autocomplete="off"><div class="fbWrap"><div class="fbList" id="fbList"></div><div class="fbConvo" id="msgBody"><p class="muted">왼쪽 목록에서 기사를 선택하면 대화가 열립니다.</p></div></div></div>`;
+  $('#page').innerHTML=`<div class="card"><h3>기사별 피드백 대화창</h3><button type="button" class="btn primary" id="bcOpen">전체 기사 일괄발송</button><p class="small" id="fbSum"></p><div class="stChips" id="fbChips"></div><input id="fbSearch" class="fbSearch" type="search" placeholder="기사 이름 검색" autocomplete="off"><div class="fbWrap"><div class="fbList" id="fbList"></div><div class="fbConvo" id="msgBody"><p class="muted">왼쪽 목록에서 기사를 선택하면 대화가 열립니다.</p></div></div></div>`;
   function drawList(){
    const withMsg=users.filter(u=>tOf(u.id)),newN=withMsg.filter(u=>tOf(u.id).new_count>0).length;
    $('#fbSum').textContent=`새 글 ${newN}명 · 피드백 있는 기사 ${withMsg.length}명 · 전체 ${users.length}명`;
@@ -207,6 +207,7 @@ window.MonthlyReports=(()=>{
   const refresh=async()=>{threads=await api('thread_list').catch(()=>threads);const t=tOf(sel);if(t&&t.new_count>0){await api('thread_read',{user_id:sel}).catch(()=>{});t.new_count=0;}drawList();};
   async function openThread(id){sel=id;const t=tOf(id);await convo(id,$('#msgBody'),refresh);if(t&&t.new_count>0){await api('thread_read',{user_id:id}).catch(()=>{});t.new_count=0;}drawList();if(window.innerWidth<800)$('#msgBody').scrollIntoView({block:'start',behavior:'smooth'});}
   $('#fbSearch').oninput=ev=>{q=ev.target.value;drawList();};
+  $('#bcOpen').onclick=()=>{if(window.BroadcastUI)window.BroadcastUI.open(ctx,{done:refresh});};
   drawList();
  }
  return {render};
