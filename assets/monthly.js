@@ -184,7 +184,9 @@ window.MonthlyReports=(()=>{
  async function feedback(){
   if(!admin()){
    $('#page').innerHTML=`<div class="card"><h3>피드백 대화창</h3><p class="muted">관리자와 주고받는 피드백입니다.</p><div id="msgBody"></div></div>`;
-   return convo(ctx.state.session.user_id,$('#msgBody'));
+   await convo(ctx.state.session.user_id,$('#msgBody'));
+   api('feedback_seen').catch(()=>{});
+   return;
   }
   let threads=await api('thread_list').catch(()=>[]),sel='',flt='',q='';
   const tOf=id=>threads.find(t=>t.user_id===id);

@@ -46,6 +46,7 @@
   function show(id) {
     ['setupView', 'loginView', 'appView'].forEach(view => $(`#${view}`).classList.add('hidden'));
     $(`#${id}`).classList.remove('hidden');
+    if (id !== 'appView') document.body.classList.remove('on-home');
   }
 
   function openModal(html) {
@@ -249,8 +250,47 @@
     startUsageTracking();
     if (state.session.role === 'admin') await ensureAdminDeviceSetup();
     if (state.session.must_change_password) setTimeout(forcePasswordChange, 150);
-    navigate(state.session.role === 'admin' ? 'dashboard' : 'work');
+    const base = baseHomePage();
+    initHistory(base);
+    navigate(base, { noPush: true });
   }
+
+  // ---- Home screen / history (back button) ----
+  const hasHome = () => !!window.HomeUI && state.session && state.session.role !== 'admin';
+  const baseHomePage = () => hasHome() ? 'home' : (state.session.role === 'admin' ? 'dashboard' : 'work');
+  function initHistory(base) {
+    try {
+      history.replaceState({ sd: 1, page: 'exit' }, '');
+      history.pushState({ sd: 1, page: base }, '');
+    } catch {}
+    state.exitArm = 0;
+  }
+  function pushPage(page) {
+    try { history.pushState({ sd: 1, page }, ''); } catch {}
+  }
+  window.addEventListener('popstate', event => {
+    if (!state.session || $('#appView').classList.contains('hidden')) return;
+    const st = event.state;
+    if (!st || !st.sd) return;
+    // Back pressed while something is open on top of the page: close it first and stay on this page.
+    const pvx = document.querySelector('.pv-root .pv-x');
+    const modalOpen = !$('#modal').classList.contains('hidden') && !$('#modalClose').classList.contains('hidden');
+    const sideOpen = $('.sidebar').classList.contains('open');
+    if (pvx || modalOpen || sideOpen) {
+      pushPage(state.page);
+      if (pvx) pvx.click(); else if (modalOpen) closeModal(); else $('.sidebar').classList.remove('open');
+      return;
+    }
+    if (st.page === 'exit') {
+      if (state.exitArm && Date.now() - state.exitArm < 2500) { state.exitArm = 0; history.back(); return; }
+      state.exitArm = Date.now();
+      toast('한 번 더 누르면 종료됩니다.');
+      pushPage(baseHomePage());
+      if (state.page !== baseHomePage()) navigate(baseHomePage(), { noPush: true });
+      return;
+    }
+    if (st.page && st.page !== state.page) navigate(st.page, { noPush: true });
+  });
 
   async function ensureAdminDeviceSetup() {
     const keyName = `daewoon_admin_device_setup_v13_${state.session.user_id}`;
@@ -285,9 +325,9 @@
     const admin = [
       ['dashboard', '▦ 운행습관 리포트'], ['dpadmin', '▤ 배차 관리'], ['collector', '● 수집·등록'],
       ['drivers', '♙ 기사 계정'], ['feedback', '◫ 피드백 대화창'],
-      ['acks', '✓ 확인현황'], ['audit', '◷ 작업이력'], ['settings', '⚙ 설정']
+      ['acks', '✓ 확인현황'], ['audit', '◷ 작업이력'], ['notices', '✎ 알림장 관리'], ['settings', '⚙ 설정']
     ];
-    const driver = [['work', '▤ 오늘 근무'], ['dashboard', '▦ 운행습관 리포트'], ['feedback', '◫ 피드백 대화창'], ['settings', '⚙ 비밀번호/정보']];
+    const driver = [...(window.HomeUI ? [['home', '⌂ 홈']] : []), ['work', '▤ 오늘 근무'], ['dashboard', '▦ 운행습관 리포트'], ['feedback', '◫ 피드백 대화창'], ['settings', '⚙ 비밀번호/정보']];
     $('#nav').innerHTML = (state.session.role === 'admin' ? admin : driver)
       .map(([id, title]) => `<button class="nav-btn" data-page="${id}">${title}</button>`)
       .join('');
@@ -297,11 +337,25 @@
         $('.sidebar').classList.remove('open');
       };
     });
+    if (!$('#homeBtn')) {
+      const hb = document.createElement('button');
+      hb.id = 'homeBtn';
+      hb.className = 'home-btn hidden';
+      hb.type = 'button';
+      hb.textContent = '⌂ 홈';
+      hb.onclick = () => navigate('home');
+      $('.topbar').insertBefore(hb, $('#topActions'));
+    }
   }
 
-  function navigate(page) {
+  function navigate(page, opts = {}) {
     clearRefreshTimer();
+    if (!opts.noPush && page !== state.page) pushPage(page);
     state.page = page;
+    document.body.classList.toggle('on-home', page === 'home');
+    const hb = $('#homeBtn');
+    if (hb) hb.classList.toggle('hidden', !(hasHome() && page !== 'home'));
+    window.scrollTo(0, 0);
     touchUsage(`page:${page}`);
     $$('.nav-btn').forEach(button => button.classList.toggle('active', button.dataset.page === page));
     const titles = {
@@ -316,6 +370,8 @@
       acks: '분석결과 확인현황',
       audit: '작업 이력',
       history: '나의 운행이력',
+      home: '홈',
+      notices: '알림장 관리',
       settings: '설정',
     };
     $('#pageTitle').textContent = titles[page] || page;
@@ -331,6 +387,9 @@
   window.appGo = navigate;
 
   async function renderPage(page) {
+    if(['home','notices'].includes(page) && window.HomeUI) {
+      return window.HomeUI.render(page,{state,token,rpc,toast,openModal,closeModal});
+    }
     if(['work','dpadmin'].includes(page)) {
       return window.Dispatch.render(page,{state,token,rpc,toast,openModal,closeModal});
     }
