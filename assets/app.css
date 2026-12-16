@@ -185,3 +185,13 @@ input,textarea,select{width:100%;padding:11px 12px;border:1px solid #cbd8e2;bord
 .us-chip{border:1px solid #dce5ec;background:#fff;border-radius:999px;padding:3px 12px;font-size:13px;cursor:pointer}
 .us-chip.on{background:#0b2f50;color:#fff;border-color:#0b2f50}
 .us-warn{color:#b46a00}.us-bad{color:#bc3941;font-weight:700}
+.dp-drop{display:block;border:2px dashed var(--line);border-radius:14px;padding:22px 14px;text-align:center;cursor:pointer;background:#fafcfe;margin:8px 0}
+.dp-drop:hover,.dp-drop:focus-visible,.dp-drop.over{border-color:var(--blue);background:var(--sky);outline:0}
+.dp-drop b{display:block;font-size:16px}
+.dp-drop span{display:block;color:var(--muted);font-size:13px;margin-top:4px}
+.dp-files{margin:8px 0}
+.dp-file{display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+.dp-fn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dp-kind{border-radius:6px;padding:1px 8px;font-size:12px;background:#eef2f5;color:#44566a}
+.dp-kind.kd{background:var(--sky);color:var(--blue)}
+.dp-kind.kc{background:#eef2f5}

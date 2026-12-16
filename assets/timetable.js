@@ -262,8 +262,16 @@
   const my=epoch,dc=DC();let mode='day',filt='sp',days=[],date='',rf='',data=null,msg='';
   $('#page').innerHTML='<div class="tt-wrap wide"><p class="tt-note">불러오는 중…</p></div>';
   days=await api('dp_days');if(my!==epoch)return;
+  // 새 보고 표시: 메뉴 숫자와 같은 기준(마지막으로 이 화면을 연 시각 이후 기사가 입력·수정한 기록)
+  const tn=await (window.TTNEW||Promise.resolve({ok:false,prev:null,dates:[]}));if(my!==epoch)return;
+  const since=tn.ok&&tn.prev?Date.parse(tn.prev):(tn.ok?-Infinity:Infinity);
+  const isNew=at=>!!at&&Date.parse(at)>since;
+  const newBy=new Map((tn.ok?tn.dates:[]).map(x=>[String(x.date).slice(0,10),Number(x.n)||0]));
+  const newOf=d=>newBy.get(d)||0;
   const today=dc.seoulDate(0);
   date=(days.find(x=>x.date<=today)||days[0]||{}).date||'';
+  const firstNew=days.find(x=>newOf(x.date)>0);if(firstNew)date=firstNew.date;
+  if(newOf(date)>0)filt='new';
   async function load(){
    if(!date){data={reg:false};draw();return;}
    $('#page').innerHTML='<div class="tt-wrap wide"><p class="tt-note">불러오는 중…</p></div>';
@@ -289,23 +297,24 @@
   function recsOf(route,seq){const r={};(data.slots||[]).filter(s=>s.route===route&&Number(s.seq)===Number(seq)).forEach(s=>r[s.m]=s);return r;}
   function shiftInfo(it,sft,Vv,det){
    const am=hhmmToMin(it.am_time),pm=hhmmToMin(it.pm_time),plan=dc.carShort(it.car);
-   const sl=core.slotsOf(Vv,det.best,it.route,it.seq,am,pm),recs=recsOf(it.route,it.seq),cars=[],items=[];let changed=false,sup=false;
+   const sl=core.slotsOf(Vv,det.best,it.route,it.seq,am,pm),recs=recsOf(it.route,it.seq),cars=[],items=[];let changed=false,sup=false,nw=false;
    sl.forEach((s,i)=>{
     if(s.sh!==sft)return;if(s.sup)sup=true;
     const c=core.eff(recs,plan,sl,i).car;if(cars[cars.length-1]!==c)cars.push(c);if(c!==plan)changed=true;
     const r=recs[s.m];if(!r)return;
+    const rn=isNew(r.at);if(rn&&r.shift===sft)nw=true;
     if(r.car&&r.shift===sft){
      const weak=r.car==='default'&&!(i>0&&core.eff(recs,plan,sl,i-1).car!==plan);
-     items.push({o:s.m-0.5,txt:`${core.hm(s.m)} ${r.car==='default'?'기본배차 복귀':'대차 '+r.car+'호'}${weak?' (앞 변경 기록 없음 · 기본배차 확인)':''}`,bad:false,weak});
+     items.push({o:s.m-0.5,txt:`${core.hm(s.m)} ${r.car==='default'?'기본배차 복귀':'대차 '+r.car+'호'}${weak?' (앞 변경 기록 없음 · 기본배차 확인)':''}`,bad:false,weak,nw:rn});
     }
     const tg=r.tag?core.tagLabel(r.tag):'',mm=(r.memo||'').trim();
-    if(tg||mm)items.push({o:s.m,txt:`${core.hm(s.m)} ${s.sup?'225번 ':''}${tg||'메모'}${mm?' — '+(mm.length>24?mm.slice(0,24)+'…':mm):''}`,bad:/고장|사고/.test(tg)});
+    if(tg||mm)items.push({o:s.m,txt:`${core.hm(s.m)} ${s.sup?'225번 ':''}${tg||'메모'}${mm?' — '+(mm.length>24?mm.slice(0,24)+'…':mm):''}`,bad:/고장|사고/.test(tg),nw:rn});
    });
    items.sort((a,b)=>a.o-b.o);
-   return {sl,cars,items,changed,sup,special:items.some(x=>!x.weak),weak:items.some(x=>x.weak),plan};
+   return {sl,cars,items,changed,sup,nw,special:items.some(x=>!x.weak),weak:items.some(x=>x.weak),plan};
   }
   function dayView(){
-   const opts=days.map(x=>`<option value="${x.date}" ${x.date===date?'selected':''}>${dc.dateLabel(x.date).md}(${dc.dateLabel(x.date).wd})</option>`).join('');
+   const opts=days.map(x=>`<option value="${x.date}" ${x.date===date?'selected':''}>${dc.dateLabel(x.date).md}(${dc.dateLabel(x.date).wd})${newOf(x.date)?' · 새 보고 '+newOf(x.date)+'건':''}</option>`).join('');
    const routes=[...new Set((data&&data.rows||[]).map(r=>r.route))].sort((a,b)=>parseInt(a)-parseInt(b)||(a<b?-1:1));
    let h=`<div class="tt-sel"><label>근무일 <select id="ttD">${opts}</select></label><label>노선 <select id="ttR"><option value="">전체 노선</option>${routes.map(r=>`<option value="${e(r)}" ${r===rf?'selected':''}>${e(rt6(r))}번</option>`).join('')}</select></label></div>`;
    if(!date||!data||!data.reg)return h+'<div class="tt-box"><p class="tt-note">이 날짜의 배차표가 등록되지 않았습니다.</p></div>';
@@ -322,19 +331,21 @@
      nwork++;const si=shiftInfo(it,sft,Vv,det);if(si.special)nsp++;if(si.changed)nchg++;if(si.weak)nchk++;
      const chips=[];if(si.sup)chips.push('<span class="tt-tag inf">225번 지원 포함</span>');
      if(chk&&sft==='pm')chips.push('<span class="tt-tag bad">배차 시각 불일치 · 확인 필요</span>');
-     si.items.forEach(x=>chips.push(`<span class="tt-tag${x.bad?' bad':x.weak?' gray':''}">${e(x.txt)}</span>`));
-     const show=filt==='all'||(filt==='sp'&&si.special)||(filt==='chk'&&((chk&&sft==='pm')||si.weak));
-     if(show){g.any=true;g.rows.push(`<div class="tt-ar" data-r="${e(it.route)}" data-s="${e(it.seq)}" data-h="${sft}"><span><span class="tt-bd ${sft}">${SL[sft]}</span></span><b>${e(nm||'-')}</b><span>${e(si.cars.join(' → '))}</span><span class="tt-sp">${chips.join('')||'<span class="tt-none">-</span>'}</span></div>`);}
+     si.items.forEach(x=>chips.push(`<span class="tt-tag${x.bad?' bad':x.weak?' gray':''}${x.nw?' nw':''}">${x.nw?'<i class="tt-n">새</i>':''}${e(x.txt)}</span>`));
+     if(si.nw&&!si.items.some(x=>x.nw))chips.push('<span class="tt-tag gray nw"><i class="tt-n">새</i>입력 내용 수정·삭제됨</span>');
+     const show=filt==='all'||(filt==='new'&&si.nw)||(filt==='sp'&&si.special)||(filt==='chk'&&((chk&&sft==='pm')||si.weak));
+     if(show){g.any=true;g.rows.push(`<div class="tt-ar${si.nw?' nw':''}" data-r="${e(it.route)}" data-s="${e(it.seq)}" data-h="${sft}"><span><span class="tt-bd ${sft}">${SL[sft]}</span>${si.nw?'<i class="tt-n">새</i>':''}</span><b>${e(nm||'-')}</b><span>${e(si.cars.join(' → '))}</span><span class="tt-sp">${chips.join('')||'<span class="tt-none">-</span>'}</span></div>`);}
     });
     groups.push(g);
    });
    const list=groups.filter(g=>filt==='all'||(g.any&&!g.rsv)).map(g=>`<div class="tt-grp"><div class="tt-gh"><span>${e(rt6(g.it.route))}번 · 배차순번 ${e(g.it.seq)}</span><small>기본배차 ${e(dc.carShort(g.it.car))}호</small></div>${g.rows.join('')}</div>`).join('')||'<p class="tt-none">해당하는 근무가 없습니다.</p>';
    h+=`<div class="tt-sum"><div class="tt-stat"><b>${nwork}</b><span>근무</span></div><div class="tt-stat"><b>${nrs}</b><span>예비 순번</span></div><div class="tt-stat"><b>${nsp}</b><span>특이사항 있는 근무</span></div><div class="tt-stat"><b>${nchg}</b><span>차량 변경 포함</span></div><div class="tt-stat"><b>${nchk}</b><span>확인 필요</span></div></div>
-    <div class="tt-flt"><button type="button" data-f="sp" class="${filt==='sp'?'on':''}">특이사항만</button><button type="button" data-f="chk" class="${filt==='chk'?'on':''}">확인 필요</button><button type="button" data-f="all" class="${filt==='all'?'on':''}">전체</button></div>${list}`;
+    ${newOf(date)>0?`<div class="tt-newban"><b>새 보고 ${newOf(date)}건</b> — 마지막으로 이 화면을 연 뒤 기사가 새로 입력하거나 고친 기록입니다. 아래에서 <i class="tt-n">새</i> 표시가 붙은 근무를 확인하세요.</div>`:''}
+    <div class="tt-flt">${newOf(date)>0?`<button type="button" data-f="new" class="${filt==='new'?'on':''}">새 보고만</button>`:''}<button type="button" data-f="sp" class="${filt==='sp'?'on':''}">특이사항만</button><button type="button" data-f="chk" class="${filt==='chk'?'on':''}">확인 필요</button><button type="button" data-f="all" class="${filt==='all'?'on':''}">전체</button></div>${list}`;
    return h;
   }
   function bindDay(){
-   const d=$('#ttD');if(d)d.onchange=()=>{date=d.value;data=null;load();};
+   const d=$('#ttD');if(d)d.onchange=()=>{date=d.value;if(newOf(date)>0&&filt==='sp')filt='new';if(newOf(date)===0&&filt==='new')filt='sp';data=null;load();};
    const r=$('#ttR');if(r)r.onchange=()=>{rf=r.value;draw();};
    document.querySelectorAll('.tt-flt button').forEach(b=>b.onclick=()=>{filt=b.dataset.f;draw();});
    document.querySelectorAll('.tt-ar[data-r]').forEach(el=>el.onclick=()=>detail(el.dataset.r,Number(el.dataset.s),el.dataset.h));
@@ -349,7 +360,7 @@
    let hist=[];try{hist=(await api('tr_admin_hist',{date,route:rt,seq})).hist||[];}catch(x){ctx.toast(x.message,true);}
    const hl=hist.map(x=>{const t=new Date(x.at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
     const what=x.kind==='car'?(x.val==='default'?'기본배차로 복귀 (이후 시간대 적용)':`차량 ${x.val}호로 변경 (이후 시간대 적용)`):x.kind==='tag'?(x.val?core.tagLabel(x.val):'특이사항 해당없음으로 변경'):'메모 저장';
-    return `<li><time>${t}</time>${SL[x.shift]} · ${core.hm(x.m)} — ${e(what)} <small>${e(x.by||'')}</small></li>`;}).join('');
+    return `<li${isNew(x.at)?' class="nw"':''}>${isNew(x.at)?'<i class="tt-n">새</i>':''}<time>${t}</time>${SL[x.shift]} · ${core.hm(x.m)} — ${e(what)} <small>${e(x.by||'')}</small></li>`;}).join('');
    const nm=sft==='am'?it.am_name:it.pm_name;
    ctx.openModal(`<div class="tt-dp"><h3>${e(nm||'-')} · ${SL[sft]}</h3><div class="tt-path">${e(dc.dateLabel(date).long)} › ${e(rt6(rt))}번 › 배차순번 ${seq} › ${SL[sft]} › 차량 ${e(si.cars.join(' → '))}</div>
     <div class="tt-scroll"><table class="tt-dt"><thead><tr><th>회차</th><th>시각</th><th>출발</th><th>운행차량</th><th>특이사항</th></tr></thead><tbody>${trs}</tbody></table></div>

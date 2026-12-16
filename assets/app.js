@@ -378,7 +378,9 @@
   }
   async function markTtSeen() {
     badges.tt = 0; drawBadges();
-    try { await nwCall('nw_tt_seen'); } catch {}
+    // 열기 직전의 확인 시각과 날짜별 새 보고 건수를 받아 두고(운행보고 현황이 표시에 사용), 확인 시각을 갱신한다
+    window.TTNEW = nwCall('n2_tt_open').then(v => ({ ok: true, prev: v.prev || null, dates: v.dates || [] })).catch(() => ({ ok: false, prev: null, dates: [] }));
+    await window.TTNEW;
   }
   window.AppBadges = { refresh: refreshBadges };
   function startBadgeTimer() {

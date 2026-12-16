@@ -63,6 +63,64 @@
   const carText=v=>{const s=nfc(v);if(!s||s.length>20)throw new Error('차량번호 확인 필요');return s;};
   const nameText=v=>{const s=nfc(v);return s?s:null;};
 
+  /* v2.8.1 배차일지(통합 엑셀) 읽기: '배차일지' 시트 한 장에 날짜·차량·노선·순번·오전/오후 기사·출발시각이 모두 있다. */
+  const DAILY_SHEET='배차일지';
+  function excelTime(v){
+   if(v==null||v==='')return null;
+   if(typeof v==='number'){
+    if(!(v>=0&&v<1.0000001))throw new Error(`출발시각 확인 필요 (${v})`);
+    const m=Math.round(v*1440)%1440;
+    return String(Math.floor(m/60)).padStart(2,'0')+String(m%60).padStart(2,'0');
+   }
+   if(v instanceof Date)throw new Error('출발시각이 날짜 형식입니다. 파일을 그대로 올리세요.');
+   const s=nfc(v);
+   if(!s||/^_+$/.test(s))return null;
+   const mm=s.match(/^(\d{1,2}):([0-5]\d)(?::\d{2})?$/);
+   if(mm&&Number(mm[1])<24)return mm[1].padStart(2,'0')+mm[2];
+   if(/^([01]\d|2[0-3])[0-5]\d$/.test(s))return s;
+   throw new Error(`출발시각 확인 필요 (${s})`);
+  }
+  // 배차일지 시트는 수식으로 붙여넣기 시트를 가져오므로, 기사가 비어 있으면 빈 칸이 아니라 숫자 0이 들어 있다
+  const dailyName=v=>(v===0||nfc(v)==='0')?null:nameText(v);
+  function dailyRecords(rows,fileName){
+   const out={records:[],errors:[],date:null};
+   const fail=m=>{out.errors.push(`${fileName}: ${m}`);return out;};
+   const top=rows[0]||[],hdr=(rows[1]||[]).map(nfc);
+   let date=null;
+   try{
+    for(const v of top){
+     if(v===''||v==null)continue;
+     if(typeof v==='number'&&v>30000&&v<80000){date=dateText(v);break;}
+     const m=String(v).match(/(\d{4})\s*[-./]\s*(\d{1,2})\s*[-./]\s*(\d{1,2})/);
+     if(m){date=dateText(`${m[1]}-${m[2]}-${m[3]}`);break;}
+    }
+   }catch(err){return fail(err.message);}
+   if(!date)return fail('배차일지 시트 위쪽에서 날짜를 찾지 못했습니다.');
+   const fm=String(fileName).match(/(\d{4})-(\d{2})-(\d{2})/);
+   if(fm&&`${fm[1]}-${fm[2]}-${fm[3]}`!==date)return fail(`파일 이름의 날짜(${fm[1]}-${fm[2]}-${fm[3]})와 시트 안 날짜(${date})가 달라 읽지 않았습니다. 파일을 확인하세요.`);
+   const ci=hdr.indexOf('차량번호'),ri=hdr.indexOf('노선번호'),si=hdr.indexOf('배차순번'),ai=hdr.indexOf('오전반'),pi=hdr.indexOf('오후반');
+   const ati=ai<0?-1:hdr.indexOf('출발시각',ai+1),pti=pi<0?-1:hdr.indexOf('출발시각',pi+1);
+   const miss=[['차량번호',ci],['노선번호',ri],['배차순번',si],['오전반',ai],['오후반',pi],['오전 출발시각',ati],['오후 출발시각',pti]].filter(x=>x[1]<0).map(x=>x[0]);
+   if(miss.length)return fail(`배차일지 시트에 필요한 열이 없습니다 (${miss.join(', ')})`);
+   out.date=date;
+   for(let i=2;i<rows.length;i++){
+    const r=rows[i];
+    if(!r)continue;
+    if([ci,ri,si].every(k=>nfc(r[k])===''))continue;
+    const where=`${fileName} ${i+1}행`;
+    try{
+     const rec={line:where,date,route:routeText(r[ri]),seq:seqText(r[si]),car:carText(r[ci]),am_name:dailyName(r[ai]),pm_name:dailyName(r[pi]),
+      am_time:excelTime(r[ati]),pm_time:excelTime(r[pti]),support_route:null,support_seq:null};
+     // 운휴 줄: 기사가 비어 있고 시각이 00:00으로 들어 있다 → 시각 없음으로 본다
+     if(!rec.am_name&&rec.am_time==='0000')rec.am_time=null;
+     if(!rec.pm_name&&rec.pm_time==='0000')rec.pm_time=null;
+     out.records.push(rec);
+    }catch(err){out.errors.push(`${where}: ${err.message}`);}
+   }
+   if(!out.records.length&&!out.errors.length)out.errors.push(`${fileName}: 배차일지 시트에서 배차 줄을 찾지 못했습니다.`);
+   return out;
+  }
+
   const CSV_COLS={date:'일자',route:'노선번호',seq:'운행순번',am_time:'오전출발시간',pm_time:'오후출발시간',car:'차량번호'};
   const XLS_COLS={date:'운행일자',car:'차량번호',route:'노선명',seq:'운행순위',support_route:'지원노선명',support_seq:'지원운행순위',am_name:'오전승무원명',pm_name:'오후승무원명'};
   function headerMap(header,cols){
@@ -101,9 +159,52 @@
   }
   const sameRec=(a,b)=>JSON.stringify({...a,line:0})===JSON.stringify({...b,line:0});
 
-  function merge(csvRecs,xlsRecs){
+  const showT=t=>t?`${t.slice(0,2)}:${t.slice(2)}`:'비어 있음';
+  function compareRows(dailyRows,pairRows){
+   const dm=new Map(dailyRows.map(r=>[`${r.route}|${r.seq}`,r])),pm=new Map(pairRows.map(r=>[`${r.route}|${r.seq}`,r]));
+   const diffs=[];
+   for(const [k,a] of dm){
+    const b=pm.get(k),w=`${a.route}번 ${a.seq}순번`;
+    if(!b){diffs.push(`${w}: 배차일지 파일에만 있습니다`);continue;}
+    if(carShort(a.car)!==carShort(b.car))diffs.push(`${w} 차량: 배차일지 ${a.car} ≠ CSV·XLS ${b.car}`);
+    for(const [lab,x,y,who] of [['오전 기사',a.am_name,b.am_name,'XLS'],['오전 출발',a.am_time,b.am_time,'CSV'],['오후 기사',a.pm_name,b.pm_name,'XLS'],['오후 출발',a.pm_time,b.pm_time,'CSV']]){
+     const xs=x||'',ys=y||'';
+     if(xs!==ys)diffs.push(`${w} ${lab}: 배차일지 ${lab.includes('기사')?(xs||'비어 있음'):showT(xs)} ≠ ${who} ${lab.includes('기사')?(ys||'비어 있음'):showT(ys)}`);
+    }
+   }
+   for(const [k,b] of pm)if(!dm.has(k))diffs.push(`${b.route}번 ${b.seq}순번: CSV·XLS에만 있습니다`);
+   return diffs;
+  }
+  function integrateDaily(days,dayRecs){
+   const groups=new Map();
+   for(const r of dayRecs){
+    if(!groups.has(r.date))groups.set(r.date,{rows:[],errors:[],warnings:[],keys:new Map(),dup:0});
+    const g=groups.get(r.date),k=`${r.route}|${r.seq}`,prev=g.keys.get(k);
+    if(prev){
+     if(sameRec(prev,r))g.dup++;else g.errors.push(`배차일지: 같은 노선·순번이 서로 다른 내용으로 두 번 있습니다 (${r.route}번 ${r.seq}순번)`);
+     continue;
+    }
+    g.keys.set(k,r);
+    g.rows.push({route:r.route,seq:Number(r.seq),car:r.car,am_name:r.am_name,am_time:r.am_time,pm_name:r.pm_name,pm_time:r.pm_time,support_route:null,support_seq:null,ord:g.rows.length});
+   }
+   for(const [date,g] of groups){
+    if(g.dup)g.warnings.push(`배차일지: 같은 줄이 중복되어 하나만 사용했습니다 (${g.dup}줄)`);
+    const P=days.get(date);
+    const asDay=()=>({date,rows:g.rows,errors:[...g.errors],warnings:[...g.warnings],csv:P?P.csv:0,xls:P?P.xls:0,daily:g.rows.length,src:'배차일지'});
+    if(!P){days.set(date,asDay());continue;}
+    if(!(P.csv>0&&P.xls>0)){
+     const d=asDay();d.warnings.push(`${P.csv?'CSV':'XLS'}만 있어 비교하지 않고 배차일지 파일을 사용했습니다`);days.set(date,d);continue;
+    }
+    P.daily=g.rows.length;P.errors.push(...g.errors);P.warnings.push(...g.warnings);
+    if(P.errors.length){P.warnings.push('CSV·XLS 쪽에 오류가 있어 배차일지 파일과 비교하지 않았습니다');P.src='CSV+XLS';continue;}
+    const diffs=compareRows(g.rows,P.rows);
+    if(diffs.length){P.errors.push(`배차일지 파일과 CSV·XLS 내용이 서로 다릅니다 (${diffs.length}곳). 한쪽 파일을 확인한 뒤 다시 올리세요.`,...diffs);P.src='배차일지 ≠ CSV+XLS';}
+    else P.src='CSV+XLS = 배차일지 (일치)';
+   }
+  }
+  function merge(csvRecs,xlsRecs,dayRecs=[]){
    const days=new Map();
-   const day=d=>{if(!days.has(d))days.set(d,{date:d,rows:[],errors:[],warnings:[],csv:0,xls:0});return days.get(d);};
+   const day=d=>{if(!days.has(d))days.set(d,{date:d,rows:[],errors:[],warnings:[],csv:0,xls:0,daily:0,src:''});return days.get(d);};
    const maps={CSV:new Map(),XLS:new Map()};const bad=new Set();const order=new Map();
    function add(kind,rec){
     const k=`${rec.date}|${rec.route}|${rec.seq}`;const d=day(rec.date);const map=maps[kind];const prev=map.get(k);
@@ -124,8 +225,11 @@
     d.rows.push({route:c.route,seq:Number(c.seq),car:c.car,am_name:x.am_name,am_time:c.am_time,pm_name:x.pm_name,pm_time:c.pm_time,
      support_route:x.support_route||null,support_seq:x.support_seq||null,ord:order.get(k)});
    }
+   if(dayRecs.length)integrateDaily(days,dayRecs);
    const out=[...days.values()].sort((a,b)=>a.date.localeCompare(b.date));
    for(const d of out){
+    if(!d.src)d.src=d.csv&&d.xls?'CSV+XLS':d.csv?'CSV만':'XLS만';
+    if(!d.daily&&(!d.csv||!d.xls)){d.errors=[`${d.csv?'XLS(승무원표)':'CSV(배차시간표)'} 파일이 없습니다. CSV와 XLS를 함께 올리거나 배차일지 엑셀을 올리세요.`];d.rows=[];}
     d.rows.sort((a,b)=>a.ord-b.ord||a.route.localeCompare(b.route)||a.seq-b.seq);
     d.rows.forEach((r,i)=>{r.ord=i;});
     // one person must appear only once per day (오전·오후 포함)
@@ -155,7 +259,7 @@
   const dateLabel=d=>{const t=new Date(d+'T00:00:00Z');return {md:`${t.getUTCMonth()+1}/${t.getUTCDate()}`,long:`${t.getUTCMonth()+1}월 ${t.getUTCDate()}일 (${WD[t.getUTCDay()]})`,wd:WD[t.getUTCDay()]};};
   const seoulDate=(offset=0,now=new Date())=>new Date(now.getTime()+9*3600e3+offset*864e5).toISOString().slice(0,10);
   const carShort=c=>{const m=String(c||'').match(/(\d{4})$/);return m?m[1]:String(c||'');};
-  return {parseCsv,detect,records,merge,fmtTime,dateLabel,seoulDate,carShort,routeText,timeText,nfc};
+  return {parseCsv,detect,records,merge,dailyRecords,DAILY_SHEET,fmtTime,dateLabel,seoulDate,carShort,routeText,timeText,nfc};
  })();
  root.DispatchCore=core;
  if(typeof module!=='undefined'&&module.exports)module.exports=core;
@@ -214,11 +318,12 @@
 
  /* ----- admin: 업로드 + 조회 ----- */
  function adminPage(){
-  const my=epoch;let merged=[],readErrors=[],users=[],existing=new Map();
+  const my=epoch;let merged=[],readErrors=[],users=[],existing=new Map(),picked=[],busy=false,again=false;
   $('#page').innerHTML=`<div class="card"><h3>① 배차 파일 올리기</h3>
-   <p>배차시간표 <b>CSV</b>와 승무원표 <b>XLS</b>를 함께 선택하세요. 3~4일치를 한꺼번에 선택해도 됩니다. 두 파일을 <b>엑셀에서 열어 저장하지 말고 내려받은 원본 그대로</b> 올리세요(노선 73-1 등이 날짜로 바뀝니다).</p>
-   <input type="file" id="dpFiles" multiple accept=".csv,.xls,.xlsx">
-   <div class="toolbar"><button id="dpScan" class="btn secondary">파일 검사</button><button id="dpSave" class="btn primary" disabled>체크한 날짜 저장</button></div>
+   <p><b>배차일지 엑셀</b> 1개만, <b>CSV와 XLS</b> 2개만, 또는 3개를 함께 올릴 수 있습니다. 같은 날짜가 두 자료에 모두 있으면 내용을 서로 비교해 다르면 오류로 알려 줍니다. 3~4일치를 한꺼번에 올려도 됩니다. CSV와 XLS는 <b>엑셀에서 열어 저장하지 말고 내려받은 원본 그대로</b> 올리세요(노선 73-1 등이 날짜로 바뀝니다).</p>
+   <label class="dp-drop" id="dpDrop" tabindex="0"><b>파일을 여기에 끌어다 놓으세요</b><span>또는 눌러서 선택 · 파일을 놓으면 바로 검사합니다. 저장은 아래 버튼을 눌러야 합니다.</span><input type="file" id="dpFiles" multiple accept=".csv,.xls,.xlsx" hidden></label>
+   <div id="dpList"></div>
+   <div class="toolbar"><button id="dpScan" class="btn secondary">다시 검사</button><button id="dpClear" class="btn secondary">목록 비우기</button><button id="dpSave" class="btn primary" disabled>체크한 날짜 저장</button></div>
    <div id="dpPreview"></div></div>
    <div class="card"><h3>② 날짜별 배차일지</h3><div class="toolbar"><label>날짜<select id="dpDate"></select></label><label>검색<input id="dpSearch" placeholder="기사 이름·노선·차량"></label></div><div id="dpSummary"></div><div class="table-wrap" id="dpTable"></div><div id="dpOff"></div></div>`;
   async function loadDays(){
@@ -278,15 +383,21 @@
    if(!merged.length&&!readErrors.length){$('#dpPreview').innerHTML='';$('#dpSave').disabled=true;return;}
    const nameList=users.map(u=>u.etas_name||u.display_name);
    $('#dpPreview').innerHTML=`${readErrors.length?`<div class="notice warn"><b>읽지 못한 파일/줄 (${readErrors.length})</b><br>${readErrors.slice(0,30).map(e).join('<br>')}${readErrors.length>30?'<br>…':''}</div>`:''}
-   <div class="table-wrap"><table><thead><tr><th>저장</th><th>날짜</th><th>CSV</th><th>XLS</th><th>합친 줄</th><th>오류</th><th>경고</th><th>앱에 없는 이름</th><th>비고</th></tr></thead><tbody>${merged.map((d,i)=>{
+   <div class="table-wrap"><table><thead><tr><th>저장</th><th>날짜</th><th>사용한 자료</th><th>줄</th><th>오류</th><th>경고</th><th>앱에 없는 이름</th><th>비고</th></tr></thead><tbody>${merged.map((d,i)=>{
     const um=d.unmatchedCheck(nameList);const bad=d.errors.length>0;
-    return `<tr><td><input type="checkbox" class="dpPick" data-i="${i}" ${bad?'disabled':'checked'}></td><td>${e(core.dateLabel(d.date).long)}</td><td>${d.csv}</td><td>${d.xls}</td><td>${d.rows.length}</td><td class="${bad?'bad':''}">${d.errors.length}</td><td>${d.warnings.length}</td><td>${um.length}</td><td>${bad?'오류가 있어 저장 불가':existing.has(d.date)?'<b>이미 등록됨 — 덮어씁니다</b>':'새로 저장'}</td></tr>
-    ${d.errors.length||d.warnings.length||um.length?`<tr><td></td><td colspan="8"><details ${bad?'open':''}><summary>자세히 보기</summary>${d.errors.length?`<p class="bad"><b>오류</b><br>${d.errors.slice(0,40).map(e).join('<br>')}${d.errors.length>40?'<br>…':''}</p>`:''}${d.warnings.length?`<p><b>경고</b><br>${d.warnings.map(e).join('<br>')}</p>`:''}${um.length?`<p><b>앱 기사 계정과 이름이 맞지 않는 사람 (${um.length}명, 저장은 가능)</b><br>${um.map(e).join(', ')}</p>`:''}</details></td></tr>`:''}`;}).join('')}</tbody></table></div>`;
+    return `<tr><td><input type="checkbox" class="dpPick" data-i="${i}" ${bad?'disabled':'checked'}></td><td>${e(core.dateLabel(d.date).long)}</td><td>${e(d.src)}</td><td>${d.rows.length}</td><td class="${bad?'bad':''}">${d.errors.length}</td><td>${d.warnings.length}</td><td>${um.length}</td><td>${bad?'오류가 있어 저장 불가':existing.has(d.date)?'<b>이미 등록됨 — 덮어씁니다</b>'+(d.src==='배차일지'?'<br><small>지원노선은 이 파일에 없어 비워집니다</small>':''):'새로 저장'}</td></tr>
+    ${d.errors.length||d.warnings.length||um.length?`<tr><td></td><td colspan="7"><details ${bad?'open':''}><summary>자세히 보기</summary>${d.errors.length?`<p class="bad"><b>오류</b><br>${d.errors.slice(0,40).map(e).join('<br>')}${d.errors.length>40?'<br>…':''}</p>`:''}${d.warnings.length?`<p><b>경고</b><br>${d.warnings.map(e).join('<br>')}</p>`:''}${um.length?`<p><b>앱 기사 계정과 이름이 맞지 않는 사람 (${um.length}명, 저장은 가능)</b><br>${um.map(e).join(', ')}</p>`:''}</details></td></tr>`:''}`;}).join('')}</tbody></table></div>`;
    const upd=()=>{$('#dpSave').disabled=!document.querySelector('.dpPick:checked');};
    document.querySelectorAll('.dpPick').forEach(x=>x.onchange=upd);upd();
   }
-  async function readFile(file,csvRecs,xlsRecs){
-   const ext=file.name.split('.').pop().toLowerCase();
+  const fileKey=f=>`${f.name}|${f.size}|${f.lastModified}`;
+  const kb=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
+  function drawList(){
+   $('#dpList').innerHTML=picked.length?`<div class="dp-files">${picked.map((p,i)=>`<div class="dp-file"><span class="dp-kind ${p.kind==='배차일지'?'kd':p.kind==='CSV'||p.kind==='XLS'?'kc':''}">${e(p.kind||'확인 중')}</span><span class="dp-fn">${e(p.file.name)}</span><span class="muted">${e(p.info||'')}</span><span class="muted">${kb(p.file.size)}</span><button type="button" class="btn secondary" data-rm="${i}">지우기</button></div>`).join('')}</div>`:'';
+   document.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{picked.splice(Number(b.dataset.rm),1);scan();});
+  }
+  async function readFile(item,csvRecs,xlsRecs,dayRecs){
+   const file=item.file,ext=file.name.split('.').pop().toLowerCase();item.kind='';item.info='';
    try{
     const buf=await file.arrayBuffer();let rows;
     if(ext==='csv'){
@@ -295,38 +406,80 @@
      rows=core.parseCsv(text);
     }else{
      if(!window.XLSX)throw Error('엑셀 읽기 도구를 불러오지 못했습니다. 인터넷 연결을 확인하세요.');
+     const names=XLSX.read(buf,{type:'array',bookSheets:true}).SheetNames||[];
+     if(names.includes(core.DAILY_SHEET)){
+      // 배차일지 엑셀: 시각을 숫자로 읽어야 하므로 cellDates 없이 다시 읽는다
+      const wb=XLSX.read(buf,{type:'array',raw:true});
+      const r=core.dailyRecords(XLSX.utils.sheet_to_json(wb.Sheets[core.DAILY_SHEET],{header:1,raw:true,defval:''}),file.name);
+      item.kind='배차일지';readErrors.push(...r.errors);dayRecs.push(...r.records);
+      item.info=r.date&&r.records.length?`${core.dateLabel(r.date).md} · ${r.records.length}줄`:'읽지 못함';
+      return;
+     }
      const wb=XLSX.read(buf,{type:'array',cellDates:true,raw:true});
      rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''});
     }
     const kind=core.detect(rows);
-    if(!kind){readErrors.push(`${file.name}: 배차시간표(CSV)도 승무원표(XLS)도 아닙니다. 첫 줄의 열 이름을 확인하세요.`);return;}
+    if(!kind){item.kind='알 수 없음';readErrors.push(`${file.name}: 배차일지 엑셀도 배차시간표(CSV)도 승무원표(XLS)도 아닙니다. 첫 줄의 열 이름을 확인하세요.`);return;}
     const r=core.records(kind,rows,file.name);readErrors.push(...r.errors);(kind==='csv'?csvRecs:xlsRecs).push(...r.records);
-   }catch(err){readErrors.push(`${file.name}: ${err.message}`);}
+    item.kind=kind==='csv'?'CSV':'XLS';
+    const ds=[...new Set(r.records.map(x=>x.date))].sort();
+    item.info=`${ds.map(d=>core.dateLabel(d).md).join(', ')||'-'} · ${r.records.length}줄`;
+   }catch(err){item.kind=item.kind||'읽기 실패';readErrors.push(`${file.name}: ${err.message}`);}
   }
-  $('#dpScan').onclick=run(async()=>{
-   const files=[...$('#dpFiles').files];if(!files.length)throw Error('파일을 선택하세요.');
-   merged=[];readErrors=[];const csvRecs=[],xlsRecs=[];
-   for(const f of files)await readFile(f,csvRecs,xlsRecs);
-   if(!csvRecs.length||!xlsRecs.length)readErrors.push('CSV(배차시간표)와 XLS(승무원표)를 모두 선택해야 합니다.');
-   else merged=core.merge(csvRecs,xlsRecs);
-   try{users=await api('users');}catch{users=[];}
-   try{const days=await api('dp_days');existing=new Map(days.map(d=>[d.date,d]));}catch{}
-   drawPreview();
-  });
+  async function scan(){
+   if(busy){again=true;return;}
+   busy=true;
+   try{
+    do{
+     again=false;merged=[];readErrors=[];
+     const csvRecs=[],xlsRecs=[],dayRecs=[];
+     drawList();
+     for(const it of picked)await readFile(it,csvRecs,xlsRecs,dayRecs);
+     if(my!==epoch)return;
+     if(picked.length){
+      if(!dayRecs.length&&(!csvRecs.length||!xlsRecs.length))readErrors.push('CSV(배차시간표)와 XLS(승무원표)를 함께 올려야 합니다. 배차일지 엑셀은 1개만 올려도 됩니다.');
+      else merged=core.merge(csvRecs,xlsRecs,dayRecs);
+      try{users=await api('users');}catch{users=[];}
+      try{const days=await api('dp_days');existing=new Map(days.map(d=>[d.date,d]));}catch{}
+     }
+     if(my!==epoch)return;
+     drawList();drawPreview();
+    }while(again);
+   }catch(x){ctx.toast(x.message,true);}finally{busy=false;}
+  }
+  function addFiles(list){
+   const bad=[];
+   for(const f of list){
+    if(!/\.(csv|xls|xlsx)$/i.test(f.name)){bad.push(f.name);continue;}
+    if(!picked.some(p=>fileKey(p.file)===fileKey(f)))picked.push({file:f,kind:'',info:''});
+   }
+   if(bad.length)ctx.toast(`CSV·XLS·XLSX 파일만 올릴 수 있습니다: ${bad.join(', ')}`,true);
+   scan();
+  }
+  $('#dpFiles').onchange=ev=>{const l=[...ev.target.files];ev.target.value='';addFiles(l);};
+  const dz=$('#dpDrop');
+  ['dragenter','dragover'].forEach(t=>dz.addEventListener(t,ev=>{ev.preventDefault();dz.classList.add('over');}));
+  ['dragleave','drop'].forEach(t=>dz.addEventListener(t,ev=>{ev.preventDefault();dz.classList.remove('over');}));
+  dz.addEventListener('drop',ev=>addFiles([...(ev.dataTransfer?.files||[])]));
+  dz.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();$('#dpFiles').click();}});
+  // 영역 밖에 놓은 파일을 브라우저가 열어 버리지 않도록 막는다(이 화면에서만)
+  if(!window.__dpDropGuard){window.__dpDropGuard=true;const guard=ev=>{if(document.getElementById('dpDrop')&&ev.dataTransfer&&[...(ev.dataTransfer.types||[])].includes('Files'))ev.preventDefault();};window.addEventListener('dragover',guard);window.addEventListener('drop',guard);}
+  $('#dpScan').onclick=run(async()=>{if(!picked.length)throw Error('파일을 올려 주세요.');await scan();});
+  $('#dpClear').onclick=()=>{picked=[];merged=[];readErrors=[];drawList();drawPreview();};
   $('#dpSave').onclick=run(async()=>{
-   const picked=[...document.querySelectorAll('.dpPick:checked')].map(x=>merged[Number(x.dataset.i)]).filter(d=>d&&!d.errors.length);
-   if(!picked.length)throw Error('저장할 날짜를 선택하세요.');
-   const over=picked.filter(d=>existing.has(d.date));
+   const sel=[...document.querySelectorAll('.dpPick:checked')].map(x=>merged[Number(x.dataset.i)]).filter(d=>d&&!d.errors.length);
+   if(!sel.length)throw Error('저장할 날짜를 선택하세요.');
+   const over=sel.filter(d=>existing.has(d.date));
    const lost=over.filter(d=>(existing.get(d.date)||{}).changed>0);
-   if(over.length&&!confirm(`이미 등록된 ${over.map(d=>core.dateLabel(d.date).md).join(', ')} 배차를 새 파일로 덮어씁니다.`+(lost.length?`\n\n⚠ ${lost.map(d=>core.dateLabel(d.date).md+' '+existing.get(d.date).changed+'줄').join(', ')}의 기사 변경 내용과 변경 표시가 사라집니다.`:'')+`\n계속할까요?`))return;
-   const source=[...$('#dpFiles').files].map(f=>f.name).join(', ');
+   if(over.length&&!confirm(`이미 등록된 ${over.map(d=>core.dateLabel(d.date).md).join(', ')} 배차를 새 파일로 덮어씁니다.`+(over.some(d=>d.src==='배차일지')?'\n(배차일지로 저장한 날짜는 지원노선이 비워집니다)':'')+(lost.length?`\n\n⚠ ${lost.map(d=>core.dateLabel(d.date).md+' '+existing.get(d.date).changed+'줄').join(', ')}의 기사 변경 내용과 변경 표시가 사라집니다.`:'')+`\n계속할까요?`))return;
+   const source=picked.map(p=>p.file.name).join(', ').slice(0,300);
    let saved=0;
-   for(let i=0;i<picked.length;i+=7){
-    const part=picked.slice(i,i+7);
+   for(let i=0;i<sel.length;i+=7){
+    const part=sel.slice(i,i+7);
     const r=await api('dp_upload',{days:part.map(d=>({date:d.date,source,rows:d.rows}))});saved+=r.saved.length;
    }
    ctx.toast(`${saved}일치 배차를 저장했습니다.`);
-   merged=[];readErrors=[];drawPreview();await loadDays();
+   merged=[];readErrors=[];picked=[];drawList();drawPreview();await loadDays();
   });
   loadDays().catch(x=>ctx.toast(x.message,true));
  }
