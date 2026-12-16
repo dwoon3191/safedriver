@@ -1,10 +1,11 @@
 const {createHash,randomUUID}=require('node:crypto');
-const ALLOWED=new Set(['list','users','user_save','user_delete','prepare','verify','publish','unpublish','ack','opened','messages','message_add','upload','download','link_all','link_one','open_ack','dp_upload','dp_days','dp_day','dp_mine','download_bytes','message_delete','dp_row_set','sign','sign_status','sign_sheet','report_delete','thread_list','thread_read','home','notice_list','notice_save','notice_delete','feedback_seen','tr_times','tr_duty','tr_set','tr_admin_day','tr_admin_hist','bc_targets','bc_send','bc_list','bc_delete']);
+const ALLOWED=new Set(['list','users','user_save','user_delete','prepare','verify','publish','unpublish','ack','opened','messages','message_add','upload','download','link_all','link_one','open_ack','dp_upload','dp_days','dp_day','dp_mine','download_bytes','message_delete','dp_row_set','sign','sign_status','sign_sheet','report_delete','thread_list','thread_read','home','notice_list','notice_save','notice_delete','feedback_seen','tr_times','tr_duty','tr_set','tr_admin_day','tr_admin_hist','bc_targets','bc_send','bc_list','bc_delete','nw_counts','nw_tt_seen']);
 const V2=new Set(['link_all','link_one','open_ack','message_delete']);
 const V3=new Set(['sign','sign_status','sign_sheet','thread_list','thread_read']);
 const V4=new Set(['home','notice_list','notice_save','notice_delete','feedback_seen']);
 const TR=new Set(['tr_times','tr_duty','tr_set','tr_admin_day','tr_admin_hist']);
 const BC=new Set(['bc_targets','bc_send','bc_list','bc_delete']);
+const NW=new Set(['nw_counts','nw_tt_seen']);
 const DP=new Set(['dp_upload','dp_days','dp_day','dp_mine','dp_row_set']);
 const BUCKET='driver-monthly-private';
 exports.handler=async event=>{
@@ -27,11 +28,13 @@ exports.handler=async event=>{
   const rpcDp=(a,d)=>request('/rest/v1/rpc/dp_api',{p_token:token,p_action:a,p_data:d});
   const rpcTr=(a,d)=>request('/rest/v1/rpc/tr_api',{p_token:token,p_action:a,p_data:d});
   const rpcBc=(a,d)=>request('/rest/v1/rpc/bc_api',{p_token:token,p_action:a,p_data:d});
+  const rpcNw=(a,d)=>request('/rest/v1/rpc/nw_api',{p_token:token,p_action:a,p_data:d});
   if(V2.has(action))return reply(200,await rpc2(action,data));
   if(V3.has(action))return reply(200,await rpc3(action,data));
   if(V4.has(action))return reply(200,await rpc4(action,data));
   if(TR.has(action))return reply(200,await rpcTr(action.slice(3),data));
   if(BC.has(action))return reply(200,await rpcBc(action.slice(3),data));
+  if(NW.has(action))return reply(200,await rpcNw(action.slice(3),data));
   if(action==='report_delete'){
    // DB row first (admin check + audit happen there), then the stored files of every revision of that report.
    const r=await rpc3('report_delete',{id:data.id});
