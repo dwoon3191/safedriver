@@ -129,6 +129,27 @@ window.MonthlyReports=(()=>{
   await ack(); // record before leaving this page
   location.href=x.url;
  }
+ const GUIDE_P=[
+  '운행기록장치(디지털 운행기록계)의 설치와 기록 제출은 법으로 정해진 의무입니다. 제출된 기록은 아래 판단기준표에 따라 한국교통안전공단에서 운행리포트를 만들어 배포하고 있습니다.',
+  '분석은 기록된 숫자가 기준이기에 도로사정이나 운행상황까지 반영되지 않습니다.',
+  '시내버스 업종에 맞도록 산정기준 개선을 요청해 두었습니다. 이와 관련하여 좋은 의견이 있으시면 피드백 대화창을 이용해 주시기 바랍니다.'];
+ const GUIDE_T=[
+  ['과속','제한속도보다 20km/h 넘게 운행'],
+  ['장기과속','제한속도보다 20km/h 넘게 3분 이상 운행'],
+  ['급가속','초당 가속이 기준 이상: 6~10km/h 구간 8km/h, 11~20km/h 구간 7km/h, 21km/h 초과 6km/h'],
+  ['급출발','5km/h 이하에서 출발하여 초당 8km/h 이상 가속'],
+  ['급감속','초당 감속이 기준 이상(속도 6km/h 이상일 때): 30km/h 이하 9km/h, 50km/h 이하 10km/h, 50km/h 초과 12km/h'],
+  ['급정지','초당 9km/h 이상 감속하여 5km/h 이하가 됨'],
+  ['급진로변경','30km/h 이상에서 방향이 초당 8° 이상 바뀌며 차로를 급하게 변경'],
+  ['급앞지르기','급진로변경과 같은 조건에서 초당 3km/h 이상 가속'],
+  ['급좌우회전','25km/h 이상에서 3초 안에 60°~160° 회전'],
+  ['급U턴','20km/h 이상에서 6초 안에 160°~180° 회전 (U턴 허용 장소 여부는 구분하지 않음)']];
+ let drTab='mine';
+ function guideView(){
+  return `<section class="dr-card dr-guide">${GUIDE_P.map(t=>`<p class="dr-text">${(t.match(/[^.]+\./g)||[t]).map(x=>`<span class="dr-ln">${e(x.trim())}</span>`).join('')}</p>`).join('')}</section>
+  <section class="dr-card dr-guide"><div class="dr-title">판단기준 (버스)</div><table class="dr-gt"><tbody>${GUIDE_T.map(([k,v])=>`<tr><th>${e(k)}</th><td>${e(v)}</td></tr>`).join('')}</tbody></table>
+  <p class="dr-text dr-src">출처: 한국교통안전공단 eTAS 위험운전행동 기준(버스)</p></section>`;
+ }
  function driverHome(page){
   const list=[...rows].sort((a,b)=>String(b.month).localeCompare(String(a.month)));
   const latest=list[0];
@@ -136,7 +157,10 @@ window.MonthlyReports=(()=>{
   const body=!latest?`<section class="dr-card"><div class="dr-title">아직 확인할 리포트가 없습니다</div><p class="dr-text">새 리포트가 올라오면 이 화면에 표시됩니다.</p></section>`
    :`<section class="dr-card">${sigOf(latest.id)?'':'<div class="dr-new">새 리포트가 있습니다</div>'}<div class="dr-title">${e(monthLabel(latest.month))} 운행습관 리포트</div><p class="dr-text ${sigOf(latest.id)?'dr-ok':''}">${ackText(latest)}</p>${latest.has_pdf?`<button class="dr-btn" data-open="${latest.id}">리포트 보기</button>`:'<p class="dr-text">리포트 파일을 준비 중입니다.</p>'}</section>`;
   const past=list.slice(1).filter(r=>r.has_pdf);
-  $('#page').innerHTML=`<div class="dr-wrap">${body}${past.length?`<div class="dr-sub">지난 리포트</div>${past.map(r=>`<button class="dr-row" data-open="${r.id}"><span>${e(monthLabel(r.month))}</span><span class="dr-state ${sigOf(r.id)?'ok':''}">${sigOf(r.id)?'서명 완료':'눌러서 보기'}</span></button>`).join('')}`:''}</div>`;
+  const tabs=`<div class="dr-tabs"><button type="button" class="dr-tab ${drTab==='mine'?'on':''}" data-tab="mine">내 리포트</button><button type="button" class="dr-tab ${drTab==='guide'?'on':''}" data-tab="guide">설명</button></div>`;
+  const main=drTab==='guide'?guideView():`${body}${past.length?`<div class="dr-sub">지난 리포트</div>${past.map(r=>`<button class="dr-row" data-open="${r.id}"><span>${e(monthLabel(r.month))}</span><span class="dr-state ${sigOf(r.id)?'ok':''}">${sigOf(r.id)?'서명 완료':'눌러서 보기'}</span></button>`).join('')}`:''}`;
+  $('#page').innerHTML=`<div class="dr-wrap">${tabs}${main}</div>`;
+  document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{drTab=b.dataset.tab;driverHome(page);});
   document.querySelectorAll('[data-open]').forEach(b=>b.onclick=run(()=>openReport(b.dataset.open,page)));
  }
 
@@ -204,8 +228,8 @@ window.MonthlyReports=(()=>{
    $('#fbList').innerHTML=list.map(u=>{const t=tOf(u.id);return `<button type="button" class="fbRow ${u.id===sel?'sel':''} ${t&&t.new_count>0?'isnew':''} ${t?'':'none'}" data-u="${u.id}"><span class="fbTop"><span class="fbName">${e(nm(u))}</span>${t&&t.new_count>0?`<span class="fbNew">새 글 ${t.new_count}</span>`:''}${t?`<span class="fbCnt">${t.total}건</span><span class="fbTime">${e(ago(t.last_at))}</span>`:'<span class="fbCnt">피드백 없음</span>'}</span>${t?`<span class="fbPrev">${t.last_internal?'[내부] ':t.last_by_driver?'[기사] ':'[관리자] '}${e(t.last_body)}</span>`:''}</button>`;}).join('')||'<p class="muted" style="padding:10px">해당하는 기사가 없습니다.</p>';
    $('#fbList').querySelectorAll('.fbRow').forEach(b=>b.onclick=run(()=>openThread(b.dataset.u)));
   }
-  const refresh=async()=>{threads=await api('thread_list').catch(()=>threads);const t=tOf(sel);if(t&&t.new_count>0){await api('thread_read',{user_id:sel}).catch(()=>{});t.new_count=0;}drawList();};
-  async function openThread(id){sel=id;const t=tOf(id);await convo(id,$('#msgBody'),refresh);if(t&&t.new_count>0){await api('thread_read',{user_id:id}).catch(()=>{});t.new_count=0;}drawList();if(window.innerWidth<800)$('#msgBody').scrollIntoView({block:'start',behavior:'smooth'});}
+  const refresh=async()=>{threads=await api('thread_list').catch(()=>threads);const t=tOf(sel);if(t&&t.new_count>0){await api('thread_read',{user_id:sel}).catch(()=>{});t.new_count=0;}drawList();if(window.AppBadges)window.AppBadges.refresh();};
+  async function openThread(id){sel=id;const t=tOf(id);await convo(id,$('#msgBody'),refresh);if(t&&t.new_count>0){await api('thread_read',{user_id:id}).catch(()=>{});t.new_count=0;}drawList();if(window.AppBadges)window.AppBadges.refresh();if(window.innerWidth<800)$('#msgBody').scrollIntoView({block:'start',behavior:'smooth'});}
   $('#fbSearch').oninput=ev=>{q=ev.target.value;drawList();};
   $('#bcOpen').onclick=()=>{if(window.BroadcastUI)window.BroadcastUI.open(ctx,{done:refresh});};
   drawList();

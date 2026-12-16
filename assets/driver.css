@@ -116,3 +116,26 @@
 .ez-h{margin:14px 0 6px;font-size:calc(var(--f) + 1px);color:#0b2f50;font-weight:900}
 .ez-foot{font-size:calc(var(--f) - 4px);color:#5b7186;text-align:center}
 .pv-zoomctl{display:flex;gap:8px}
+
+/* v2.7.2 운행습관 리포트 설명 탭 */
+.dr-tabs{display:flex;gap:10px;margin:0 0 18px}
+.dr-tab{flex:1;font:inherit;font-size:22px;font-weight:800;padding:16px 8px;border-radius:16px;border:2px solid var(--line);background:#fff;color:var(--navy);cursor:pointer}
+.dr-tab.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.dr-guide .dr-text{font-size:20px;line-height:1.7;margin:0 0 14px}
+.dr-gt{width:100%;border-collapse:collapse;margin:8px 0 14px}
+.dr-gt th,.dr-gt td{padding:12px 8px;border-top:1px solid var(--line);vertical-align:top;font-size:18px;line-height:1.55;text-align:left}
+.dr-gt th{width:6.5em;font-weight:800;color:var(--navy);white-space:nowrap}
+.dr-src{font-size:15px!important;color:#6b7f90!important}
+.dr-guide .dr-text{word-break:keep-all;overflow-wrap:break-word}
+.dr-gt{table-layout:fixed;width:100%}
+.dr-gt th{width:6.8em;white-space:normal;word-break:keep-all}
+.dr-gt td{white-space:normal;word-break:keep-all;overflow-wrap:break-word}
+.dr-guide .dr-text{font-size:19px;line-height:1.8;letter-spacing:-.01em;margin:0 0 20px}
+.dr-ln{display:block;margin-bottom:8px;text-wrap:pretty}
+.dr-gt td,.dr-gt th{text-wrap:pretty}
+.dr-guide{padding:24px 16px}
+.dr-guide .dr-text{font-size:18.5px}
+.dr-gt th{width:5.9em;font-size:17px}
+.dr-gt td{font-size:17px}
+.dr-gt th,.dr-gt td{padding:11px 6px}
+.dr-nw{font-weight:inherit;white-space:nowrap}

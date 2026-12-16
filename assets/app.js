@@ -234,6 +234,7 @@
   }
 
   $('#logoutBtn').onclick = async () => {
+    clearInterval(state.badgeTimer);
     clearRefreshTimer();
     clearUsageTimer();
     await touchUsage('logout');
@@ -248,6 +249,7 @@
     $('#userBox').innerHTML = `<b>${esc(state.session.display_name)}</b><br><span>${state.session.role === 'admin' ? '관리자' : '운전자'}</span>`;
     buildNav();
     startUsageTracking();
+    startBadgeTimer();
     if (state.session.role === 'admin') await ensureAdminDeviceSetup();
     if (state.session.must_change_password) setTimeout(forcePasswordChange, 150);
     const base = baseHomePage();
@@ -258,7 +260,7 @@
   // ---- Home screen / history (back button) ----
   const ttOn = () => !!(window.TimetableUI && window.TimetableUI.enabled());
   const hasHome = () => !!window.HomeUI && state.session && state.session.role !== 'admin';
-  const baseHomePage = () => hasHome() ? 'home' : (state.session.role === 'admin' ? 'dashboard' : 'work');
+  const baseHomePage = () => hasHome() ? 'home' : (state.session.role === 'admin' ? 'drivers' : 'work');
   function initHistory(base) {
     try {
       history.replaceState({ sd: 1, page: 'exit' }, '');
@@ -321,6 +323,52 @@
     });
   }
 
+  // ---- Admin menu: 새 소식 숫자 ----
+  const badges = { fb: 0, tt: 0 };
+  const nwCall = async (action) => {
+    const r = await fetch('/.netlify/functions/monthly', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: token(), action, data: {} }) });
+    const v = await r.json();
+    if (!r.ok) throw new Error(v.error || '요청 실패');
+    return v;
+  };
+  const bdText = n => n > 99 ? '99+' : String(n);
+  function drawBadges() {
+    $$('.nav-bd').forEach(el => {
+      const n = el.dataset.bd === 'feedback' ? badges.fb : el.dataset.bd === 'ttadmin' ? badges.tt : 0;
+      el.textContent = n > 0 ? bdText(n) : '';
+      el.classList.toggle('hidden', !(n > 0));
+    });
+    const mb = $('#menuBtn');
+    if (mb) {
+      let el = mb.querySelector('.menu-bd');
+      if (!el) { el = document.createElement('span'); el.className = 'menu-bd'; mb.appendChild(el); }
+      const total = badges.fb + badges.tt;
+      el.textContent = total > 0 ? bdText(total) : '';
+      el.classList.toggle('hidden', !(total > 0));
+    }
+  }
+  async function refreshBadges() {
+    if (!state.session || state.session.role !== 'admin' || document.hidden) return;
+    try {
+      const c = await nwCall('nw_counts');
+      badges.fb = Number(c.fb) || 0;
+      badges.tt = ttOn() ? (Number(c.tt) || 0) : 0;
+      drawBadges();
+    } catch {}
+  }
+  async function markTtSeen() {
+    badges.tt = 0; drawBadges();
+    try { await nwCall('nw_tt_seen'); } catch {}
+  }
+  window.AppBadges = { refresh: refreshBadges };
+  function startBadgeTimer() {
+    clearInterval(state.badgeTimer);
+    if (state.session && state.session.role === 'admin') {
+      state.badgeTimer = setInterval(refreshBadges, 120000);
+      refreshBadges();
+    }
+  }
+
   function buildNav() {
     document.body.classList.toggle('driver-mode', state.session.role !== 'admin');
     const admin = [
@@ -330,7 +378,7 @@
     ];
     const driver = [...(window.HomeUI ? [['home', '⌂ 홈']] : []), ['work', ttOn() ? '▤ 근무배차' : '▤ 오늘 근무'], ...(ttOn() ? [['drvtt', '◷ 운행시간표']] : []), ['dashboard', '▦ 운행습관 리포트'], ['feedback', '◫ 피드백 대화창'], ['settings', ttOn() ? '⚙ 내 정보' : '⚙ 비밀번호/정보']];
     $('#nav').innerHTML = (state.session.role === 'admin' ? admin : driver)
-      .map(([id, title]) => `<button class="nav-btn" data-page="${id}">${title}</button>`)
+      .map(([id, title]) => `<button class="nav-btn" data-page="${id}">${title}<span class="nav-bd hidden" data-bd="${id}"></span></button>`)
       .join('');
     $$('.nav-btn').forEach(button => {
       button.onclick = () => {
@@ -351,6 +399,7 @@
 
   function navigate(page, opts = {}) {
     clearRefreshTimer();
+    if (page === 'ttadmin' && state.session && state.session.role === 'admin' && ttOn()) markTtSeen();
     if (!opts.noPush && page !== state.page) pushPage(page);
     state.page = page;
     document.body.classList.toggle('on-home', page === 'home');
@@ -1421,7 +1470,7 @@
     $('#page').innerHTML = `<div class="grid cols-2">
       <div class="card"><h3>비밀번호 변경</h3><div class="form-grid"><label>현재 비밀번호<input id="spOld" type="password"></label><label>새 비밀번호<input id="spNew" type="password"></label></div><button id="spBtn" class="btn primary">변경</button></div>
       ${state.session.role === 'admin' ? `<div class="card"><h3>Supabase 연결</h3><p class="small muted">관리자 설치 단계에서만 등록합니다. 기사 계정에는 이 메뉴가 표시되지 않습니다.</p><label>URL<input id="cfgUrl" value="${esc(state.cfg.url)}"></label><label>anon/publishable key<textarea id="cfgKey" rows="3">${esc(state.cfg.key)}</textarea></label><div class="toolbar"><button id="cfgBtn" class="btn secondary">현재 브라우저 저장</button><button id="cfgDownloadBtn" class="btn primary">배포용 config.js 생성</button></div><p class="small muted">생성한 config.js를 웹앱 루트에 1회 배포하면 기사 휴대전화에서는 URL/key 입력 없이 로그인합니다. 업데이트 ZIP은 config.js를 제외하여 운영값을 보존합니다.</p></div>
-      <div class="card span-2"><h3>공단 보고서 수집</h3><p>PC에서 collector/공단수집기_실행.bat을 실행합니다. 기존 BIS/CDT 수집기는 전환 완료 후 중지하고 자동실행을 해제하세요.</p><p>휴대폰에서는 사이트를 연 뒤 브라우저 메뉴의 홈 화면 추가 기능을 사용하세요. 메뉴 명칭은 기기에 따라 다릅니다.</p><p>문자 발송은 보류 상태입니다. 엑셀 원본은 향후 기간별 분석에 사용합니다.</p></div>` : ''}</div>`;
+` : ''}</div>`;
     $('#spBtn').onclick = async () => {
       try { await rpc('app_change_password', { p_token: token(), p_old_password: $('#spOld').value, p_new_password: $('#spNew').value }); toast('비밀번호를 변경했습니다.'); } catch (error) { toast(error.message, true); }
     };
@@ -1435,7 +1484,7 @@
     };
   }
 
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) touchUsage('visible'); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { touchUsage('visible'); refreshBadges(); } });
   window.addEventListener('pagehide', () => {
     if (!state.session?.token || !state.cfg?.url || !state.cfg?.key) return;
     try {
