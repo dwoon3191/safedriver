@@ -161,10 +161,30 @@
     try { await rpc('app_touch', { p_token: token(), p_client_info: usageClientInfo(reason) }); } catch {}
   }
 
+  // v2.8.0 접속 일수·횟수 기록: 앱을 열거나 돌아올 때 하루 한 줄만 서버에 남긴다. 마지막 활동 뒤 30분이 지나야 새 접속으로 센다.
+  const udKst = ms => new Date(ms + 9 * 3600000).toISOString().slice(0, 10);
+  const udMem = {};
+  const udGet = k => { try { return localStorage.getItem(k); } catch { return udMem[k] ?? null; } };
+  const udSet = (k, v) => { try { localStorage.setItem(k, String(v)); } catch { udMem[k] = String(v); } };
+  async function udMaybe() {
+    const s = state.session;
+    if (!s?.token || s.role === 'admin') return;
+    const id = s.user_id || s.login_id || 'u';
+    const now = Date.now(), last = Number(udGet('ud_last_' + id) || 0), day = udKst(now);
+    const isNew = !last || now - last > 30 * 60000, newDay = udGet('ud_day_' + id) !== day;
+    udSet('ud_last_' + id, now);
+    if (!isNew && !newDay) return;
+    try {
+      const r = await fetch('/.netlify/functions/monthly', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: s.token, action: 'ud_open', data: { new: isNew } }) });
+      if (r.ok) udSet('ud_day_' + id, day);
+    } catch {}
+  }
+
   function startUsageTracking() {
     clearUsageTimer();
     touchUsage('enter');
-    state.usageTimer = setInterval(() => touchUsage('heartbeat'), 60000);
+    udMaybe();
+    state.usageTimer = setInterval(() => { touchUsage('heartbeat'); udMaybe(); }, 60000);
   }
 
   const token = () => state.session?.token || '';
@@ -1484,7 +1504,7 @@
     };
   }
 
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { touchUsage('visible'); refreshBadges(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { touchUsage('visible'); udMaybe(); refreshBadges(); } });
   window.addEventListener('pagehide', () => {
     if (!state.session?.token || !state.cfg?.url || !state.cfg?.key) return;
     try {

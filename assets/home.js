@@ -1,6 +1,6 @@
 /* v2.6.0 driver home screen + notice board (알림장). Uses the existing login; the server verifies every request. */
 window.HomeUI=(()=>{
- let ctx,epoch=0,showAll=false,edit=null,del=null,adminList=[],adminMsg='';
+ let ctx,epoch=0,showAll=false,edit=null,del=null,adminList=[],adminMsg='',wd=null;
  const e=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const $=s=>document.querySelector(s);
  const api=async(action,data={})=>{const r=await fetch('/.netlify/functions/monthly',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:ctx.token(),action,data})});const v=await r.json();if(!r.ok)throw Error(v.error||'요청 실패');return v;};
@@ -14,6 +14,13 @@ window.HomeUI=(()=>{
  const tile=(page,cls,icon,title,sub,badge,alertText)=>`<button type="button" class="hm-tile ${cls}" data-p="${page}">${badge?`<span class="hm-bd">${e(badge)}</span>`:''}<span class="hm-ic">${ICON[icon]}</span><b>${title}</b><small>${sub}</small>${alertText?`<span class="hm-al"><i>●</i> ✍ ${e(alertText)}</span>`:''}</button>`;
 
  /* ---------- driver home ---------- */
+ /* v2.8.0 이번 달 근무일수: 배차표에 이름이 있는 날 수(오늘까지). 서버가 만근 기준(2월 20일, 그 외 22일)과 함께 계산해 준다. */
+ function wdChip(){
+  if(!wd||typeof wd.worked!=='number')return '<div id="hmWd" class="hm-wd" hidden></div>';
+  const work=wd.today==='work',un=wd.today==='unregistered',rem=Math.max(0,wd.quota-wd.worked);
+  const miss=Math.max(0,wd.elapsed-wd.registered);
+  return `<div id="hmWd" class="hm-wd"><small>${e(wd.month_no)}월 근무</small><b>${e(wd.worked)}${work?'일째':'일'}</b><span class="${work?'on':'off'}">${work?'오늘 근무':un?'오늘 배차 미등록':'오늘 휴무'}</span><em>${rem>0?`만근까지 ${rem}일`:'만근 달성'}</em>${miss>0?`<i>배차 미등록 ${miss}일 제외</i>`:''}</div>`;
+ }
  function renderHome(my){
   showAll=false;
   const NEW=!!(window.TimetableUI&&window.TimetableUI.enabled());
@@ -23,7 +30,7 @@ window.HomeUI=(()=>{
    const list=d?d.notices:[];
    const shown=showAll?list:list.slice(0,5);
    $('#page').innerHTML=`<div class="hm-wrap">
-    <div class="hm-hdr"><div class="hm-r1"><span>대운교통 SafeDrive</span><button type="button" class="hm-lg" id="hmLogout">로그아웃</button></div><h1>${e(name)} 기사님,<br>안녕하세요</h1><p>${e(today)}</p></div>
+    <div class="hm-hdr"><div class="hm-r1"><span>대운교통 SafeDrive</span><button type="button" class="hm-lg" id="hmLogout">로그아웃</button></div><div class="hm-gr"><div><h1>${e(name)} 기사님,<br>안녕하세요</h1><p>${e(today)}</p></div>${wdChip()}</div></div>
     ${NEW?`<div class="hm-grid hm-s">
      ${tile('work','c1','work','근무배차','오늘 내 배차 · 차량')}
      ${tile('drvtt','c5','tt','운행시간표','시간표 · 운행 보고')}
@@ -46,6 +53,7 @@ window.HomeUI=(()=>{
    $('#hmLogout').onclick=()=>$('#logoutBtn').click();
   }
   draw(null);
+  api('wd_month').then(r=>{if(my===epoch){wd=r;const el=document.getElementById('hmWd');if(el&&ctx.state.page==='home')el.outerHTML=wdChip();}}).catch(()=>{});
   return api('home').then(d=>{if(my===epoch&&ctx.state.page==='home')draw(d);}).catch(()=>{if(my===epoch&&ctx.state.page==='home')draw({notices:[],new_reports:0,unsigned:0,new_feedback:0});});
  }
 
