@@ -45,7 +45,8 @@
    const out=[],two=!MULTI[rt];let cur=null,n=0,sn=0;
    sl.forEach((s,i)=>{
     if(s.sup){out.push({sup:true,items:[i],n:++sn,sh:s.sh});cur=null;return;}
-    if(!cur||!two||cur.items.length>=2){cur={sup:false,items:[],n:++n,sh:s.sh};out.push(cur);}
+    if(cur&&two&&cur.items.length===1&&sl[cur.items[0]].sh!==s.sh){cur.half='f';cur={sup:false,items:[],n:n,sh:s.sh,half:'b',done:true};out.push(cur);}
+    else if(!cur||!two||cur.items.length>=2||cur.done){cur={sup:false,items:[],n:++n,sh:s.sh};out.push(cur);}
     cur.items.push(i);
    });
    return out;
@@ -109,10 +110,16 @@
    (t[String(seq)]||[]).forEach(x=>{if(x[1]!==A&&!B)B=x[1];});
    if(!B)Object.keys(t).forEach(q=>t[q].forEach(x=>{if(x[1]!==A&&!B)B=x[1];}));
    body=`<tr><th>회수</th><th>${e(A||'')}</th><th>${e(B||'')}</th></tr>`;let n=0;
+   const fr=[];
    bx.forEach(b=>{
-    if(b.sup){body+=`<tr><td class="tt-ftsup">225</td><td class="tt-ftsup" colspan="2">225번 지원 ${b.n}회 · 대방동 ${core.hm(sl[b.items[0]].m)} 출발</td></tr>`;return;}
-    const c={};b.items.forEach(i=>{c[sl[i].st===A?'a':'b']=core.hm(sl[i].m);});
-    body+=`<tr><td class="tt-fth ${sl[b.items[0]].sh}">${++n}</td><td>${c.a||''}</td><td>${c.b||''}</td></tr>`;
+    if(b.sup){fr.push({sup:b});return;}
+    if(b.half==='b'&&fr.length&&fr[fr.length-1].items){fr[fr.length-1].items=fr[fr.length-1].items.concat(b.items);return;}
+    fr.push({items:b.items.slice()});
+   });
+   fr.forEach(r=>{
+    if(r.sup){const b=r.sup;body+=`<tr><td class="tt-ftsup">225</td><td class="tt-ftsup" colspan="2">225번 지원 ${b.n}회 · 대방동 ${core.hm(sl[b.items[0]].m)} 출발</td></tr>`;return;}
+    const c={};r.items.forEach(i=>{c[sl[i].st===A?'a':'b']=core.hm(sl[i].m);});
+    body+=`<tr><td class="tt-fth ${sl[r.items[0]].sh}">${++n}</td><td>${c.a||''}</td><td>${c.b||''}</td></tr>`;
    });
    note='오전·오후 색은 근무 교대(오후 첫출발) 기준입니다.';
   }
@@ -196,7 +203,7 @@
     pbuf='';
    };
    bx.forEach(b=>{
-    const first=sl[b.items[0]];let bh=`<div class="tt-run ${b.sup?'sup ':''}${first.sh}"><div class="tt-rh"><b><span class="tt-ix">${first.sh==='am'?'오전':'오후'}</span>${b.sup?'225번 지원 '+b.n+'회':b.n+'회차'}</b><span>${b.items.map(i=>core.hm(sl[i].m)).join(' · ')} 출발</span></div>`;
+    const first=sl[b.items[0]];let bh=`<div class="tt-run ${b.sup?'sup ':''}${first.sh}"><div class="tt-rh"><b><span class="tt-ix">${first.sh==='am'?'오전':'오후'}</span>${b.sup?'225번 지원 '+b.n+'회':b.n+'회차'+(b.half==='f'?'(전반)':b.half==='b'?'(후반)':'')}</b><span>${b.items.map(i=>core.hm(sl[i].m)).join(' · ')} 출발</span></div>`;
     b.items.forEach(i=>{
      const s=sl[i],mine=s.sh===sft&&it.open,ef=core.eff(recs,plan,sl,i),r=recs[s.m]||{},tg=r.tag?core.tagLabel(r.tag):'',hasMemo=!!(r.memo&&r.memo.trim());
      const op=panel&&panel.key===key&&panel.sft===sft&&panel.m===s.m;
@@ -287,12 +294,15 @@
     if(s.sh!==sft)return;if(s.sup)sup=true;
     const c=core.eff(recs,plan,sl,i).car;if(cars[cars.length-1]!==c)cars.push(c);if(c!==plan)changed=true;
     const r=recs[s.m];if(!r)return;
-    if(r.car&&r.shift===sft)items.push({o:s.m-0.5,txt:`${core.hm(s.m)} ${r.car==='default'?'기본배차 복귀':'대차 '+r.car+'호'}`,bad:false});
+    if(r.car&&r.shift===sft){
+     const weak=r.car==='default'&&!(i>0&&core.eff(recs,plan,sl,i-1).car!==plan);
+     items.push({o:s.m-0.5,txt:`${core.hm(s.m)} ${r.car==='default'?'기본배차 복귀':'대차 '+r.car+'호'}${weak?' (앞 변경 기록 없음 · 기본배차 확인)':''}`,bad:false,weak});
+    }
     const tg=r.tag?core.tagLabel(r.tag):'',mm=(r.memo||'').trim();
     if(tg||mm)items.push({o:s.m,txt:`${core.hm(s.m)} ${s.sup?'225번 ':''}${tg||'메모'}${mm?' — '+(mm.length>24?mm.slice(0,24)+'…':mm):''}`,bad:/고장|사고/.test(tg)});
    });
    items.sort((a,b)=>a.o-b.o);
-   return {sl,cars,items,changed,sup,special:items.length>0,plan};
+   return {sl,cars,items,changed,sup,special:items.some(x=>!x.weak),weak:items.some(x=>x.weak),plan};
   }
   function dayView(){
    const opts=days.map(x=>`<option value="${x.date}" ${x.date===date?'selected':''}>${dc.dateLabel(x.date).md}(${dc.dateLabel(x.date).wd})</option>`).join('');
@@ -309,11 +319,11 @@
     const chk=det.bad.indexOf(it.route+'|'+it.seq)>=0;if(chk)nchk++;
     ['am','pm'].forEach(sft=>{
      const nm=sft==='am'?it.am_name:it.pm_name;if(!(sft==='am'?it.am_time:it.pm_time)&&!nm)return;
-     nwork++;const si=shiftInfo(it,sft,Vv,det);if(si.special)nsp++;if(si.changed)nchg++;
+     nwork++;const si=shiftInfo(it,sft,Vv,det);if(si.special)nsp++;if(si.changed)nchg++;if(si.weak)nchk++;
      const chips=[];if(si.sup)chips.push('<span class="tt-tag inf">225번 지원 포함</span>');
      if(chk&&sft==='pm')chips.push('<span class="tt-tag bad">배차 시각 불일치 · 확인 필요</span>');
-     si.items.forEach(x=>chips.push(`<span class="tt-tag${x.bad?' bad':''}">${e(x.txt)}</span>`));
-     const show=filt==='all'||(filt==='sp'&&si.special)||(filt==='chk'&&chk&&sft==='pm');
+     si.items.forEach(x=>chips.push(`<span class="tt-tag${x.bad?' bad':x.weak?' gray':''}">${e(x.txt)}</span>`));
+     const show=filt==='all'||(filt==='sp'&&si.special)||(filt==='chk'&&((chk&&sft==='pm')||si.weak));
      if(show){g.any=true;g.rows.push(`<div class="tt-ar" data-r="${e(it.route)}" data-s="${e(it.seq)}" data-h="${sft}"><span><span class="tt-bd ${sft}">${SL[sft]}</span></span><b>${e(nm||'-')}</b><span>${e(si.cars.join(' → '))}</span><span class="tt-sp">${chips.join('')||'<span class="tt-none">-</span>'}</span></div>`);}
     });
     groups.push(g);
@@ -333,7 +343,7 @@
    const it=data.rows.find(r=>r.route===rt&&Number(r.seq)===seq);if(!it)return;
    const Vv=V(date),rows=data.rows.map(r=>[r.route,Number(r.seq),hhmmToMin(r.am_time),hhmmToMin(r.pm_time)]),det=core.detect(Vv,date,rows);
    const am=hhmmToMin(it.am_time),pm=hhmmToMin(it.pm_time),plan=dc.carShort(it.car),sl=core.slotsOf(Vv,det.best,rt,seq,am,pm),bx=core.boxes(sl,rt),recs=recsOf(rt,seq),si=shiftInfo(it,sft,Vv,det);
-   const lab={};bx.forEach(b=>b.items.forEach(i=>{lab[i]=(sl[i].sh==='am'?'오전 ':'오후 ')+(b.sup?'225번 지원 '+b.n+'회':b.n+'회차');}));
+   const lab={};bx.forEach(b=>b.items.forEach(i=>{lab[i]=(sl[i].sh==='am'?'오전 ':'오후 ')+(b.sup?'225번 지원 '+b.n+'회':b.n+'회차'+(b.half==='f'?'(전반)':b.half==='b'?'(후반)':''));}));
    const trs=sl.map((s,i)=>{const ef=core.eff(recs,plan,sl,i),r=recs[s.m]||{},tg=r.tag?core.tagLabel(r.tag):'',mm=(r.memo||'').trim();
     return `<tr class="${s.sh===sft?'mine':''}${i>0&&lab[i]!==lab[i-1]?' cut':''}"><td>${lab[i]}</td><td>${core.hm(s.m)}</td><td>${s.sup?'대방동(225번)':e(s.st)}</td><td class="${ef.car!==plan?'c':''}">${e(ef.car)}</td><td>${e(tg)}${mm?(tg?'<br>':'')+'<span class="tt-sm">'+e(mm)+'</span>':''}${!tg&&!mm?'-':''}</td></tr>`;}).join('');
    let hist=[];try{hist=(await api('tr_admin_hist',{date,route:rt,seq})).hist||[];}catch(x){ctx.toast(x.message,true);}
