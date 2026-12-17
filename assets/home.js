@@ -26,12 +26,14 @@ window.HomeUI=(()=>{
   const NEW=!!(window.TimetableUI&&window.TimetableUI.enabled());
   const name=ctx.state.session.display_name||'';
   const today=new Date().toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'short'});
+  let cur=null;
   function draw(d){
+   cur=d;
    const list=d?d.notices:[];
    const shown=showAll?list:list.slice(0,5);
    $('#page').innerHTML=`<div class="hm-wrap">
     <div class="hm-hdr"><div class="hm-r1"><span>대운교통 SafeDrive</span><button type="button" class="hm-lg" id="hmLogout">로그아웃</button></div><div class="hm-gr"><div><h1>${e(name)} 기사님,<br>안녕하세요</h1><p>${e(today)}</p></div>${wdChip()}</div></div>
-    ${NEW?`<div class="hm-grid hm-s">
+    ${window.MileageUI?window.MileageUI.banner():''}${NEW?`<div class="hm-grid hm-s">
      ${tile('work','c1','work','근무배차','오늘 내 배차 · 차량')}
      ${tile('drvtt','c5','tt','운행시간표','시간표 · 운행 보고')}
      ${tile('dashboard','c2 s','report','운행습관 리포트','열람 · 서명',d&&d.new_reports>0?`새 리포트 ${d.new_reports}`:'',d&&d.unsigned>0?`서명 필요 ${d.unsigned}건`:'')}
@@ -53,6 +55,7 @@ window.HomeUI=(()=>{
    $('#hmLogout').onclick=()=>$('#logoutBtn').click();
   }
   draw(null);
+  if(window.MileageUI)window.MileageUI.probe(ctx).then(()=>{if(my===epoch&&ctx.state.page==='home'&&window.MileageUI.active())draw(cur);}).catch(()=>{});
   api('wd_month').then(r=>{if(my===epoch){wd=r;const el=document.getElementById('hmWd');if(el&&ctx.state.page==='home')el.outerHTML=wdChip();}}).catch(()=>{});
   return api('home').then(d=>{if(my===epoch&&ctx.state.page==='home')draw(d);}).catch(()=>{if(my===epoch&&ctx.state.page==='home')draw({notices:[],new_reports:0,unsigned:0,new_feedback:0});});
  }

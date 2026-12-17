@@ -95,7 +95,7 @@
 .tt-bd{font-size:13px;font-weight:700;padding:2px 9px;border-radius:999px;display:inline-block}
 .tt-bd.am{background:#e8f1fd}.tt-bd.pm{background:#fff1e0}
 .tt-sp{display:flex;gap:5px;flex-wrap:wrap}
-.tt-tag{font-size:13.5px;font-weight:700;padding:2px 9px;border-radius:999px;background:#fff4d6;color:#7a4b00}
+.tt-tag{font-size:13.5px;font-weight:700;padding:2px 9px;border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;line-height:1.45;background:#fff4d6;color:#7a4b00}
 .tt-tag.bad{background:#fde8e8;color:#b91c1c}.tt-tag.inf{background:#e8f1fd;color:#0b2f50}
 .tt-tag.gray{background:#f3f6fa;color:#4d6b83;border:1px solid var(--line)}
 .tt-none{color:#6a7787}
