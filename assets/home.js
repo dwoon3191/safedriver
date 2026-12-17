@@ -11,6 +11,12 @@ window.HomeUI=(()=>{
   tt:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg>',
   set:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>'};
  const md=t=>{const d=new Date(t);return `${d.getMonth()+1}/${d.getDate()}`;};
+ const rptTile=(cls,d)=>{
+  const nr=d&&d.new_reports>0?Number(d.new_reports):0,us=d&&d.unsigned>0?Number(d.unsigned):0,tot=nr+us;
+  if(!tot)return tile('dashboard',cls,'report','운행습관 리포트','열람 · 서명');
+  const parts=[nr?`새 리포트 ${nr}`:'',us?`서명 필요 ${us}건`:''].filter(Boolean),msg=parts.join(' · ');
+  return `<button type="button" class="hm-tile hot ${cls}" data-p="dashboard" aria-label="운행습관 리포트, ${e(msg)}"><span class="hm-dot" aria-hidden="true">${tot>99?'99+':tot}</span><span class="hm-ic">${ICON.report}</span><b>운행습관 리포트</b><small>열람 · 서명</small><span class="hm-al2">${parts.map(x=>`<i>${e(x)}</i>`).join('')}</span></button>`;
+ };
  const tile=(page,cls,icon,title,sub,badge,alertText)=>`<button type="button" class="hm-tile ${cls}" data-p="${page}">${badge?`<span class="hm-bd">${e(badge)}</span>`:''}<span class="hm-ic">${ICON[icon]}</span><b>${title}</b><small>${sub}</small>${alertText?`<span class="hm-al"><i>●</i> ✍ ${e(alertText)}</span>`:''}</button>`;
 
  /* ---------- driver home ---------- */
@@ -36,12 +42,12 @@ window.HomeUI=(()=>{
     ${window.MileageUI?window.MileageUI.banner():''}${NEW?`<div class="hm-grid hm-s">
      ${tile('work','c1','work','근무배차','오늘 내 배차 · 차량')}
      ${tile('drvtt','c5','tt','운행시간표','시간표 · 운행 보고')}
-     ${tile('dashboard','c2 s','report','운행습관 리포트','열람 · 서명',d&&d.new_reports>0?`새 리포트 ${d.new_reports}`:'',d&&d.unsigned>0?`서명 필요 ${d.unsigned}건`:'')}
+     ${rptTile('c2 s',d)}
      ${tile('feedback','c3 s','fb','피드백 대화창','관리자와 대화',d&&d.new_feedback>0?`새 글 ${d.new_feedback}`:'')}
      ${tile('settings','c4 s','set','내 정보','비밀번호 · 계정')}
     </div>`:`<div class="hm-grid">
      ${tile('work','c1','work','오늘 근무','배차 정보')}
-     ${tile('dashboard','c2','report','운행습관 리포트','열람 · 서명',d&&d.new_reports>0?`새 리포트 ${d.new_reports}`:'',d&&d.unsigned>0?`서명 필요 ${d.unsigned}건`:'')}
+     ${rptTile('c2',d)}
      ${tile('feedback','c3','fb','피드백 대화창','관리자와 대화',d&&d.new_feedback>0?`새 글 ${d.new_feedback}`:'')}
      ${tile('settings','c4','set','비밀번호 · 정보','내 계정')}
     </div>`}

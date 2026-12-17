@@ -259,7 +259,7 @@
 
  /* ================= 관리자 화면 ================= */
  async function adminPage(){
-  const my=epoch,dc=DC();let XL=[],mode='day',filt='sp',days=[],date='',rf='',data=null,msg='';
+  const my=epoch,dc=DC();let xs='',xe='',XL=[],mode='day',filt='sp',days=[],date='',rf='',data=null,msg='';
   $('#page').innerHTML='<div class="tt-wrap wide"><p class="tt-note">불러오는 중…</p></div>';
   days=await api('dp_days');if(my!==epoch)return;
   // 새 보고 표시: 메뉴 숫자와 같은 기준(마지막으로 이 화면을 연 시각 이후 기사가 입력·수정한 기록)
@@ -313,10 +313,23 @@
    items.sort((a,b)=>a.o-b.o);
    return {sl,cars,items,changed,sup,nw,special:items.some(x=>!x.weak),weak:items.some(x=>x.weak),plan};
   }
+  function xlRows(){
+   const out=[],Vv=V(date),rows=data.rows.map(r=>[r.route,Number(r.seq),hhmmToMin(r.am_time),hhmmToMin(r.pm_time)]),det=core.detect(Vv,date,rows);
+   data.rows.forEach(it=>{
+    if(!it.am_time&&!it.pm_time)return;
+    const chk=det.bad.indexOf(it.route+'|'+it.seq)>=0;
+    ['am','pm'].forEach(sft=>{
+     const nm=sft==='am'?it.am_name:it.pm_name;if(!(sft==='am'?it.am_time:it.pm_time)&&!nm)return;
+     const si=shiftInfo(it,sft,Vv,det);
+     out.push([date,rt6(it.route),Number(it.seq),SL[sft],nm||'',dc.carShort(it.car),si.cars.join(' → '),si.items.map(x=>x.txt).join(' / '),si.sup?'225번 지원 포함':'',(chk&&sft==='pm')?'배차 시각 불일치':'',si.nw?'새':'']);
+    });
+   });
+   return out;
+  }
   function dayView(){
    const opts=days.map(x=>`<option value="${x.date}" ${x.date===date?'selected':''}>${dc.dateLabel(x.date).md}(${dc.dateLabel(x.date).wd})${newOf(x.date)?' · 새 보고 '+newOf(x.date)+'건':''}</option>`).join('');
    const routes=[...new Set((data&&data.rows||[]).map(r=>r.route))].sort((a,b)=>parseInt(a)-parseInt(b)||(a<b?-1:1));
-   let h=`<div class="tt-sel"><label>근무일 <select id="ttD">${opts}</select></label><label>노선 <select id="ttR"><option value="">전체 노선</option>${routes.map(r=>`<option value="${e(r)}" ${r===rf?'selected':''}>${e(rt6(r))}번</option>`).join('')}</select></label>${data&&data.reg?'<button type="button" class="btn secondary" id="ttXl">엑셀로 받기</button>':''}</div>`;
+   let h=`<div class="tt-sel"><label>근무일 <select id="ttD">${opts}</select></label><label>노선 <select id="ttR"><option value="">전체 노선</option>${routes.map(r=>`<option value="${e(r)}" ${r===rf?'selected':''}>${e(rt6(r))}번</option>`).join('')}</select></label>${data&&data.reg?`<label>엑셀 기간 <input type="date" id="ttX1" value="${xs||date}"> ~ <input type="date" id="ttX2" value="${xe||date}"></label><button type="button" class="btn secondary" id="ttXl">엑셀로 받기</button>`:''}</div>`;
    if(!date||!data||!data.reg)return h+'<div class="tt-box"><p class="tt-note">이 날짜의 배차표가 등록되지 않았습니다.</p></div>';
    const Vv=V(date),rows=data.rows.map(r=>[r.route,Number(r.seq),hhmmToMin(r.am_time),hhmmToMin(r.pm_time)]),det=core.detect(Vv,date,rows);
    h+=`<div class="tt-ban">${e(dc.dateLabel(date).long)} · <b>${det.best} 시간표</b>로 자동 판정 (배차 ${det.total}줄 중 ${det.sc[det.best]}줄 일치)${det.best!==det.cal?` <b class="tt-red">달력 요일(${det.cal})과 다릅니다. 임시 시간표인지 확인하세요.</b>`:''}</div>`;
@@ -346,14 +359,33 @@
    return h;
   }
   function bindDay(){
-   const d=$('#ttD');if(d)d.onchange=()=>{date=d.value;if(newOf(date)>0&&filt==='sp')filt='new';if(newOf(date)===0&&filt==='new')filt='sp';data=null;load();};
-   const xb=$('#ttXl');if(xb)xb.onclick=()=>{
+   const d=$('#ttD');if(d)d.onchange=()=>{date=d.value;xs='';xe='';if(newOf(date)>0&&filt==='sp')filt='new';if(newOf(date)===0&&filt==='new')filt='sp';data=null;load();};
+   const x1=$('#ttX1'),x2=$('#ttX2');
+   if(x1)x1.onchange=()=>{xs=x1.value;};if(x2)x2.onchange=()=>{xe=x2.value;};
+   const xb=$('#ttXl');if(xb)xb.onclick=async()=>{
     if(typeof XLSX==='undefined'){ctx.toast('엑셀 도구를 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.',true);return;}
-    const rows=XL.filter(r=>!rf||r[1]===rt6(rf));
+    const a=(x1&&x1.value)||date,z=(x2&&x2.value)||date;
+    if(a>z){ctx.toast('시작일이 끝나는 날보다 늦습니다.',true);return;}
+    const ds=days.map(x=>x.date).filter(x=>x>=a&&x<=z).sort();
+    if(!ds.length){ctx.toast('이 기간에 등록된 배차표가 없습니다.',true);return;}
+    if(ds.length>31){ctx.toast('한 번에 31일(등록된 날짜 기준)까지 받을 수 있습니다. 기간을 줄여 주세요.',true);return;}
+    xb.disabled=true;const keep={data,date},all=[];
+    try{
+     for(let i=0;i<ds.length;i++){
+      xb.textContent='가져오는 중 '+(i+1)+'/'+ds.length;
+      if(ds[i]===keep.date&&keep.data&&keep.data.reg){all.push(...XL);continue;}
+      const [dd,tr]=await Promise.all([api('dp_day',{date:ds[i]}),api('tr_admin_day',{date:ds[i]})]);
+      if(!dd.registered)continue;
+      data={reg:true,rows:dd.rows||[],slots:tr.slots||[]};date=ds[i];all.push(...xlRows());
+     }
+    }catch(x){ctx.toast(x.message,true);}
+    finally{data=keep.data;date=keep.date;xb.disabled=false;xb.textContent='엑셀로 받기';}
+    const rows=all.filter(r=>!rf||r[1]===rt6(rf));
+    if(!rows.length){ctx.toast('내려받을 내용이 없습니다.',true);return;}
     const aoa=[['근무일','노선','배차순번','근무','기사','기본배차(호)','운행차량(변경 순)','특이사항(전체 내용)','225번 지원','배차 시각','새 보고'],...rows.map(r=>[...r.slice(0,9),r[9],r[10]])];
     const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=[{wch:11},{wch:8},{wch:9},{wch:6},{wch:10},{wch:12},{wch:16},{wch:60},{wch:14},{wch:16},{wch:7}];
     const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'운행보고 현황');
-    XLSX.writeFile(wb,'운행보고현황_'+date+(rf?'_'+rt6(rf)+'번':'')+'.xlsx');ctx.toast('엑셀 '+rows.length+'줄을 내려받았습니다.');};
+    XLSX.writeFile(wb,'운행보고현황_'+(a===z?a:a+'_'+z)+(rf?'_'+rt6(rf)+'번':'')+'.xlsx');ctx.toast('엑셀 '+rows.length+'줄('+ds.length+'일)을 내려받았습니다.');};
    const r=$('#ttR');if(r)r.onchange=()=>{rf=r.value;draw();};
    document.querySelectorAll('.tt-flt button').forEach(b=>b.onclick=()=>{filt=b.dataset.f;draw();});
    document.querySelectorAll('.tt-ar[data-r]').forEach(el=>el.onclick=()=>detail(el.dataset.r,Number(el.dataset.s),el.dataset.h));

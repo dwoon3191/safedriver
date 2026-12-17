@@ -48,7 +48,7 @@ window.MileageUI=(()=>{
    <p class="muted">${md(s.open_to)}까지 등록할 수 있습니다. 같은 차량을 다시 등록하면 이력이 남고, 담당자가 확정합니다.</p>
    ${msg?`<div class="mg-ok">${e(msg)}</div>`:''}
    <label class="mg-l">차량번호 (4자리)${s.default_car?' <small>오늘 배차 차량이 들어가 있습니다. 대차했다면 실제 탄 차량 번호로 고쳐 주세요.</small>':''}</label>
-   <input id="mgCar" inputmode="numeric" maxlength="4" pattern="[0-9]*" autocomplete="off" placeholder="예: 9002" ${step==='confirm'?'disabled':''} value="${e(sel)}">
+   <input id="mgCar" inputmode="numeric" maxlength="4" pattern="[0-9]*" autocomplete="off" placeholder="예: 1114" ${step==='confirm'?'disabled':''} value="${e(sel)}">
    <label class="mg-l">계기판 누적거리 (km)</label>
    <input id="mgKm" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="숫자만 입력 (예: 52000)" ${step==='confirm'?'disabled':''} value="${step==='confirm'?e(pend.km):''}">
    ${step==='confirm'?`<div class="mg-cf"><b>${e(pend.car)}번 차량 · ${num(pend.km)} km</b><span>맞으면 등록을 눌러 주세요.</span><div class="toolbar"><button class="btn primary" id="mgYes">맞아요, 등록</button><button class="btn secondary" id="mgNo">다시 입력</button></div></div>`

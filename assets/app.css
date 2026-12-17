@@ -219,3 +219,12 @@ input,textarea,select{width:100%;padding:11px 12px;border:1px solid #cbd8e2;bord
 .mg-on{color:#047857}
 .mg-det{padding:6px 4px}.mg-h{display:block;padding:6px 0;font-size:16px}.mg-h input{width:auto;margin-right:6px}
 @media(max-width:780px){.mg-cards{grid-template-columns:repeat(2,1fr)}}
+/* v2.9.1 운행습관 리포트 레드닷 */
+.hm-tile.hot{border:2px solid #e11d2e;box-shadow:0 0 0 4px rgba(225,29,46,.12)}
+.hm-dot{position:absolute;top:-10px;right:-8px;min-width:36px;height:36px;padding:0 9px;box-sizing:border-box;background:#e11d2e;color:#fff;border:3px solid #fff;border-radius:999px;display:grid;place-items:center;font-size:17px;font-weight:900;line-height:1;box-shadow:0 2px 6px rgba(0,0,0,.3);z-index:2}
+.hm-dot::after{content:"";position:absolute;inset:-3px;border-radius:999px;border:3px solid #e11d2e;animation:hmPulse 1.6s ease-out infinite;pointer-events:none}
+@keyframes hmPulse{0%{transform:scale(1);opacity:.8}100%{transform:scale(1.7);opacity:0}}
+.hm-al2{background:#fde8e8;color:#b91c1c;border:1px solid #f3a5a5;font-size:14px;font-weight:800;border-radius:14px;padding:4px 10px;margin-top:2px;line-height:1.35}
+.hm-al2 i{display:block;font-style:normal;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){.hm-dot::after{animation:none}}
+.hm-tile.s .hm-al2{font-size:12.5px;padding:4px 6px}
