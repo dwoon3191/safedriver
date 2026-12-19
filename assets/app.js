@@ -395,8 +395,8 @@
     document.body.classList.toggle('driver-mode', state.session.role !== 'admin');
     const admin = [
       ['drivers', '♙ 기사 계정'], ['dpadmin', '▤ 배차 관리'], ...(ttOn() ? [['ttadmin', '◷ 운행보고 현황']] : []),
-      ['dashboard', '▦ 운행습관 리포트'], ['collector', '● 수집·등록'], ['feedback', '◫ 피드백 대화창'],
-      ['notices', '✎ 알림장 관리'], ['acks', '✓ 확인현황'], ['audit', '◷ 작업이력'], ['mileage', '⛽ 월말 누적거리'], ['settings', '⚙ 설정']
+      ['feedback', '◫ 피드백 대화창'], ['notices', '✎ 알림장 관리'],
+      ['dashboard', '▦ 운행습관 리포트'], ['mileage', '⛽ 월말 누적거리'], ['audit', '◷ 작업이력'], ['settings', '⚙ 설정']
     ];
     const driver = [...(window.HomeUI ? [['home', '⌂ 홈']] : []), ['work', ttOn() ? '▤ 나의 배차일정' : '▤ 오늘 근무'], ...(ttOn() ? [['drvtt', '◷ 운행시간표(보고)'], ['alldp', '▤ 전체 배차표']] : []), ['dashboard', '▦ 운행습관 리포트'], ['feedback', '◫ 피드백 대화창'], ...(window.MileageUI && window.MileageUI.active() ? [['mileage', '⛽ 누적거리 등록']] : []), ['settings', ttOn() ? '⚙ 내 정보' : '⚙ 비밀번호/정보']];
     $('#nav').innerHTML = (state.session.role === 'admin' ? admin : driver)
@@ -429,7 +429,13 @@
     if (hb) hb.classList.toggle('hidden', !(hasHome() && page !== 'home'));
     window.scrollTo(0, 0);
     touchUsage(`page:${page}`);
-    $$('.nav-btn').forEach(button => button.classList.toggle('active', button.dataset.page === page));
+    const RPT=['dashboard','collector','acks'],isAdm=state.session.role==='admin',inRpt=isAdm&&RPT.includes(page);
+    $$('.nav-btn').forEach(button => button.classList.toggle('active', button.dataset.page === (inRpt?'dashboard':page)));
+    // 관리자: 운행습관 리포트 · 수집·등록 · 확인현황은 한 메뉴 안의 탭으로 바꿔 본다
+    let rt=$('#rptTabs');
+    if(!rt){rt=document.createElement('div');rt.id='rptTabs';rt.className='rpt-tabs hidden';$('#page').parentNode.insertBefore(rt,$('#page'));}
+    rt.classList.toggle('hidden',!inRpt);
+    if(inRpt){rt.innerHTML=[['dashboard','리포트'],['collector','수집·등록'],['acks','확인현황']].map(([id,t])=>`<button type="button" data-p="${id}" class="${id===page?'on':''}">${t}</button>`).join('');rt.querySelectorAll('button').forEach(b=>b.onclick=()=>{if(b.dataset.p!==state.page)navigate(b.dataset.p);});}
     const titles = {
       dashboard: state.session.role === 'admin' ? '운영 대시보드' : '나의 안전운전 분석',
       dispatch: '일일 배차표 관리',

@@ -282,3 +282,18 @@ input,textarea,select{width:100%;padding:11px 12px;border:1px solid #cbd8e2;bord
 .ad-box{background:#f3f6fa;border:1px solid #d9e1ea;border-radius:14px;padding:16px;text-align:center}.ad-box p{margin:6px 0 0;color:#4d6b83}
 .ad-warn{font-size:12.5px;color:#8a4b00;background:#fff4d6;border-radius:8px;padding:6px 10px;margin:0 0 8px}
 .ad-note{color:#4d6b83}
+
+/* v2.10d 관리자 운행습관 리포트 안의 탭 */
+.rpt-tabs{display:flex;gap:6px;margin:0 0 12px;border-bottom:2px solid var(--line,#dfe6ee)}
+.rpt-tabs.hidden{display:none}
+.rpt-tabs button{font:inherit;font-size:16px;font-weight:700;padding:9px 18px;border:0;background:none;color:#4d6b83;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px}
+.rpt-tabs button.on{color:#0b2f50;border-bottom-color:#1d6fd6}
+
+/* v2.10d 기사 계정: 머리줄 오른쪽에 자주 안 쓰는 버튼, 필터 두 개는 반반 한 줄 */
+.drv-hd{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:4px}
+.drv-hd h3{margin:0}
+.drv-act{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+.drv-act .btn{padding:7px 12px;font-size:14px;white-space:nowrap}
+.drv-flt{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0}
+.drv-flt label{display:flex;align-items:center;gap:8px;white-space:nowrap;min-width:0}
+.drv-flt select{flex:1;min-width:0;width:100%}
