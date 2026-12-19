@@ -1,5 +1,5 @@
 const {createHash,randomUUID}=require('node:crypto');
-const ALLOWED=new Set(['list','users','user_save','user_delete','prepare','verify','publish','unpublish','ack','opened','messages','message_add','upload','download','link_all','link_one','open_ack','dp_upload','dp_days','dp_day','dp_mine','download_bytes','message_delete','dp_row_set','sign','sign_status','sign_sheet','report_delete','thread_list','thread_read','home','notice_list','notice_save','notice_delete','feedback_seen','tr_times','tr_duty','tr_set','tr_admin_day','tr_admin_hist','bc_targets','bc_send','bc_list','bc_delete','nw_counts','nw_tt_seen','n2_tt_open','ud_open','ud_list','wd_month','mg_open','mg_submit','mg_surveys','mg_defaults','mg_save','mg_list','mg_detail','mg_add','mg_confirm','mg_confirm_latest','mg_export']);
+const ALLOWED=new Set(['list','users','user_save','user_delete','prepare','verify','publish','unpublish','ack','opened','messages','message_add','upload','download','link_all','link_one','open_ack','dp_upload','dp_days','dp_day','dp_mine','download_bytes','message_delete','dp_row_set','sign','sign_status','sign_sheet','report_delete','thread_list','thread_read','home','notice_list','notice_save','notice_delete','feedback_seen','tr_times','tr_duty','tr_set','tr_admin_day','tr_admin_hist','bc_targets','bc_send','bc_list','bc_delete','nw_counts','nw_tt_seen','n2_tt_open','ud_open','ud_list','wd_month','mg_open','mg_submit','mg_surveys','mg_defaults','mg_save','mg_list','mg_detail','mg_add','mg_confirm','mg_confirm_latest','mg_export','dx_save','dx_day']);
 const V2=new Set(['link_all','link_one','open_ack','message_delete']);
 const V3=new Set(['sign','sign_status','sign_sheet','thread_list','thread_read']);
 const V4=new Set(['home','notice_list','notice_save','notice_delete','feedback_seen']);
@@ -8,6 +8,7 @@ const BC=new Set(['bc_targets','bc_send','bc_list','bc_delete']);
 const NW=new Set(['nw_counts','nw_tt_seen']);
 const N2=new Set(['n2_tt_open']);
 const MG=new Set(['mg_open','mg_submit','mg_surveys','mg_defaults','mg_save','mg_list','mg_detail','mg_add','mg_confirm','mg_confirm_latest','mg_export']);
+const DX=new Set(['dx_save','dx_day']);
 const UD=new Set(['ud_open','ud_list']);
 const WD=new Set(['wd_month']);
 const DP=new Set(['dp_upload','dp_days','dp_day','dp_mine','dp_row_set']);
@@ -35,6 +36,7 @@ exports.handler=async event=>{
   const rpcNw=(a,d)=>request('/rest/v1/rpc/nw_api',{p_token:token,p_action:a,p_data:d});
   const rpcMg=(a,d)=>request('/rest/v1/rpc/mg_api',{p_token:token,p_action:a,p_data:d});
   const rpcN2=(a,d)=>request('/rest/v1/rpc/nw2_api',{p_token:token,p_action:a,p_data:d});
+  const rpcDx=(a,d)=>request('/rest/v1/rpc/dx_api',{p_token:token,p_action:a,p_data:d});
   const rpcUd=(a,d)=>request('/rest/v1/rpc/ud_api',{p_token:token,p_action:a,p_data:d});
   const rpcWd=(a,d)=>request('/rest/v1/rpc/wd_api',{p_token:token,p_action:a,p_data:d});
   if(V2.has(action))return reply(200,await rpc2(action,data));
@@ -45,6 +47,7 @@ exports.handler=async event=>{
   if(NW.has(action))return reply(200,await rpcNw(action.slice(3),data));
   if(MG.has(action))return reply(200,await rpcMg(action.slice(3),data));
   if(N2.has(action))return reply(200,await rpcN2(action.slice(3),data));
+  if(DX.has(action))return reply(200,await rpcDx(action.slice(3),data));
   if(UD.has(action))return reply(200,await rpcUd(action.slice(3),data));
   if(WD.has(action))return reply(200,await rpcWd(action.slice(3),data));
   if(action==='report_delete'){
