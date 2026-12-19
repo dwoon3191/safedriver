@@ -82,8 +82,8 @@
   }
   // 배차일지 시트는 수식으로 붙여넣기 시트를 가져오므로, 기사가 비어 있으면 빈 칸이 아니라 숫자 0이 들어 있다
   const dailyName=v=>(v===0||nfc(v)==='0')?null:nameText(v);
-  function dailyRecords(rows,fileName){
-   const out={records:[],errors:[],date:null};
+  function dailyRecords(rows,fileName,fillInfo){
+   const out={records:[],errors:[],date:null,off:null};
    const fail=m=>{out.errors.push(`${fileName}: ${m}`);return out;};
    const top=rows[0]||[],hdr=(rows[1]||[]).map(nfc);
    let date=null;
@@ -98,11 +98,26 @@
    if(!date)return fail('배차일지 시트 위쪽에서 날짜를 찾지 못했습니다.');
    const fm=String(fileName).match(/(\d{4})-(\d{2})-(\d{2})/);
    if(fm&&`${fm[1]}-${fm[2]}-${fm[3]}`!==date)return fail(`파일 이름의 날짜(${fm[1]}-${fm[2]}-${fm[3]})와 시트 안 날짜(${date})가 달라 읽지 않았습니다. 파일을 확인하세요.`);
-   const ci=hdr.indexOf('차량번호'),ri=hdr.indexOf('노선번호'),si=hdr.indexOf('배차순번'),ai=hdr.indexOf('오전반'),pi=hdr.indexOf('오후반');
+   const ci=hdr.indexOf('차량번호'),ri=hdr.indexOf('노선번호'),si=hdr.indexOf('배차순번'),ai=hdr.indexOf('오전반'),pi=hdr.indexOf('오후반'),ni=hdr.indexOf('특이사항'),xi=hdr.indexOf('연번');
    const ati=ai<0?-1:hdr.indexOf('출발시각',ai+1),pti=pi<0?-1:hdr.indexOf('출발시각',pi+1);
    const miss=[['차량번호',ci],['노선번호',ri],['배차순번',si],['오전반',ai],['오후반',pi],['오전 출발시각',ati],['오후 출발시각',pti]].filter(x=>x[1]<0).map(x=>x[0]);
    if(miss.length)return fail(`배차일지 시트에 필요한 열이 없습니다 (${miss.join(', ')})`);
    out.date=date;
+   // v2.10 휴무자 표: 같은 시트 오른쪽의 '연번 · 성명' 두 번째 묶음 (엑셀 순서 그대로)
+   const ofi=hdr.indexOf('성명'),oni=xi>=0?hdr.indexOf('연번',xi+1):-1;
+   if(ofi>=0){
+    // 휴무자 번호(1,2,3…)가 이어지는 동안만 읽는다. 그 아래의 인원 요약표(오전반·오후반·총인원 등)는 제외.
+    const o=[];
+    for(let i=2;i<rows.length;i++){
+     const rr=rows[i]||[];
+     if(oni>=0&&typeof rr[oni]!=='number')break;
+     const v=nfc(rr[ofi]);if(v&&v!=='0')o.push(v);
+    }
+    out.off=o;
+   }
+   const fg=fillInfo&&fillInfo.grid?fillInfo:null;
+   const fillOf=(i,c)=>{if(!fg||c<0)return '';const row=fg.grid[i+(fg.r0||0)];return (row&&row[c+(fg.c0||0)])||'';};
+   const showCols=[xi,ci,ri,si,ni,ai,ati,pi,pti];
    for(let i=2;i<rows.length;i++){
     const r=rows[i];
     if(!r)continue;
@@ -111,6 +126,8 @@
     try{
      const rec={line:where,date,route:routeText(r[ri]),seq:seqText(r[si]),car:carText(r[ci]),am_name:dailyName(r[ai]),pm_name:dailyName(r[pi]),
       am_time:excelTime(r[ati]),pm_time:excelTime(r[pti]),support_route:null,support_seq:null};
+     {const nt=ni>=0?nfc(r[ni]):'';rec.note=(nt&&nt!=='0'&&nt!=='-')?nt.slice(0,20):'';
+      const fl=showCols.map(c=>fillOf(i,c));rec.fills=fl.some(Boolean)?fl:[];}
      // 운휴 줄: 기사가 비어 있고 시각이 00:00으로 들어 있다 → 시각 없음으로 본다
      if(!rec.am_name&&rec.am_time==='0000')rec.am_time=null;
      if(!rec.pm_name&&rec.pm_time==='0000')rec.pm_time=null;
@@ -178,31 +195,32 @@
   function integrateDaily(days,dayRecs){
    const groups=new Map();
    for(const r of dayRecs){
-    if(!groups.has(r.date))groups.set(r.date,{rows:[],errors:[],warnings:[],keys:new Map(),dup:0});
+    if(!groups.has(r.date))groups.set(r.date,{rows:[],errors:[],warnings:[],keys:new Map(),dup:0,extra:[]});
     const g=groups.get(r.date),k=`${r.route}|${r.seq}`,prev=g.keys.get(k);
     if(prev){
      if(sameRec(prev,r))g.dup++;else g.errors.push(`배차일지: 같은 노선·순번이 서로 다른 내용으로 두 번 있습니다 (${r.route}번 ${r.seq}순번)`);
      continue;
     }
     g.keys.set(k,r);
+    g.extra.push({route:r.route,seq:Number(r.seq),note:r.note||'',fills:r.fills||[]});
     g.rows.push({route:r.route,seq:Number(r.seq),car:r.car,am_name:r.am_name,am_time:r.am_time,pm_name:r.pm_name,pm_time:r.pm_time,support_route:null,support_seq:null,ord:g.rows.length});
    }
    for(const [date,g] of groups){
     if(g.dup)g.warnings.push(`배차일지: 같은 줄이 중복되어 하나만 사용했습니다 (${g.dup}줄)`);
     const P=days.get(date);
-    const asDay=()=>({date,rows:g.rows,errors:[...g.errors],warnings:[...g.warnings],csv:P?P.csv:0,xls:P?P.xls:0,daily:g.rows.length,src:'배차일지'});
+    const asDay=()=>({date,rows:g.rows,errors:[...g.errors],warnings:[...g.warnings],csv:P?P.csv:0,xls:P?P.xls:0,daily:g.rows.length,src:'배차일지',extras:{rows:g.extra,off:null}});
     if(!P){days.set(date,asDay());continue;}
     if(!(P.csv>0&&P.xls>0)){
      const d=asDay();d.warnings.push(`${P.csv?'CSV':'XLS'}만 있어 비교하지 않고 배차일지 파일을 사용했습니다`);days.set(date,d);continue;
     }
-    P.daily=g.rows.length;P.errors.push(...g.errors);P.warnings.push(...g.warnings);
+    P.daily=g.rows.length;P.errors.push(...g.errors);P.warnings.push(...g.warnings);P.extras={rows:g.extra,off:null};
     if(P.errors.length){P.warnings.push('CSV·XLS 쪽에 오류가 있어 배차일지 파일과 비교하지 않았습니다');P.src='CSV+XLS';continue;}
     const diffs=compareRows(g.rows,P.rows);
     if(diffs.length){P.errors.push(`배차일지 파일과 CSV·XLS 내용이 서로 다릅니다 (${diffs.length}곳). 한쪽 파일을 확인한 뒤 다시 올리세요.`,...diffs);P.src='배차일지 ≠ CSV+XLS';}
     else P.src='CSV+XLS = 배차일지 (일치)';
    }
   }
-  function merge(csvRecs,xlsRecs,dayRecs=[]){
+  function merge(csvRecs,xlsRecs,dayRecs=[],dayOff=new Map()){
    const days=new Map();
    const day=d=>{if(!days.has(d))days.set(d,{date:d,rows:[],errors:[],warnings:[],csv:0,xls:0,daily:0,src:''});return days.get(d);};
    const maps={CSV:new Map(),XLS:new Map()};const bad=new Set();const order=new Map();
@@ -226,6 +244,7 @@
      support_route:x.support_route||null,support_seq:x.support_seq||null,ord:order.get(k)});
    }
    if(dayRecs.length)integrateDaily(days,dayRecs);
+   for(const [dt,names] of dayOff){const dd=days.get(dt);if(dd&&dd.extras)dd.extras.off=names;}
    const out=[...days.values()].sort((a,b)=>a.date.localeCompare(b.date));
    for(const d of out){
     if(!d.src)d.src=d.csv&&d.xls?'CSV+XLS':d.csv?'CSV만':'XLS만';
@@ -335,8 +354,10 @@
   let dayRows=[],off=[];
   async function loadDay(){
    const d=$('#dpDate').value;if(!d)return;
-   const r=await api('dp_day',{date:d});dayRows=r.rows||[];off=r.off||[];drawDay();
+   const r=await api('dp_day',{date:d});dayRows=r.rows||[];off=r.off||[];fileOff=null;drawDay();
+   try{const x=await api('dx_day',{date:d});if(x&&x.registered&&x.extras&&Array.isArray(x.off_file)&&x.off_file.length){fileOff={file:x.off_file,app:Array.isArray(x.off_app)?x.off_app:off};if($('#dpDate').value===d)drawDay();}}catch(_){}
   }
+  let fileOff=null;
   const chgOf=r=>{if(!r.orig_set)return{am:false,pm:false};return{am:(r.am_name||'')!==(r.am_orig||''),pm:(r.pm_name||'')!==(r.pm_orig||'')};};
   const nameCell=(nm,changed,orig)=>`<td${changed?' class="dpChgCell"':''}>${e(nm||'')}${changed?` <span class="dpChgBadge" title="원래 배차: ${e(orig||'없음')}">변경</span><span class="dpChgOrig">원래 ${e(orig||'없음')}</span>`:''}</td>`;
   function drawDay(){
@@ -349,6 +370,12 @@
    $('#dpSummary').innerHTML=`<p>운행 ${dayRows.length}줄 · 오전반 <b>${am}</b>명 · 오후반 <b>${pm}</b>명 · 휴무자 <b>${off.length}</b>명</p>${changes.length?`<div class="dpChgBox"><b>이 날짜 배차 변경 ${changes.length}건</b> (업로드 원본 대비)<ul>${changes.join('')}</ul></div>`:'<p class="small muted">이 날짜 배차 변경 없음 (업로드 원본 그대로)</p>'}`;
    $('#dpTable').innerHTML=`<table><thead><tr><th>연번</th><th>차량</th><th>노선</th><th>순번</th><th>오전반</th><th>출발</th><th>오후반</th><th>출발</th><th></th></tr></thead><tbody>${list.map((r,i)=>`<tr${(chgOf(r).am||chgOf(r).pm)?' class="dpChgRow"':''}><td>${i+1}</td><td>${e(core.carShort(r.car))}</td><td>${e(r.route)}</td><td>${e(r.seq)}</td>${nameCell(r.am_name,chgOf(r).am,r.am_orig)}<td>${e(core.fmtTime(r.am_time))}</td>${nameCell(r.pm_name,chgOf(r).pm,r.pm_orig)}<td>${e(core.fmtTime(r.pm_time))}</td><td><button class="btn secondary" data-rowedit="${dayRows.indexOf(r)}">기사 변경</button></td></tr>`).join('')||'<tr><td colspan="9">조건에 맞는 줄이 없습니다.</td></tr>'}</tbody></table>`;
    document.querySelectorAll('[data-rowedit]').forEach(b=>b.onclick=run(()=>editRow(dayRows[Number(b.dataset.rowedit)])));
+   if(fileOff){
+    const F=fileOff.file,A=fileOff.app,fs=new Set(F.map(x=>core.nfc(x))),as=new Set(A.map(x=>core.nfc(x)));
+    const onlyF=F.filter(x=>!as.has(core.nfc(x))),onlyA=A.filter(x=>!fs.has(core.nfc(x)));
+    $('#dpOff').innerHTML=`<h4>휴무자 (엑셀 기준 ${F.length}명)</h4><p>${F.map(e).join(', ')}</p>${onlyF.length||onlyA.length?`<div class="dpChgBox"><b>앱 기준 휴무자(${A.length}명)와 다릅니다</b><ul>${onlyF.length?`<li>엑셀에만 휴무 (앱에서는 근무로 계산): <b>${onlyF.map(e).join(', ')}</b></li>`:''}${onlyA.length?`<li>앱 기준에만 휴무 (엑셀 휴무자 명단에 없음): <b>${onlyA.map(e).join(', ')}</b></li>`:''}</ul></div>`:'<p class="small muted">앱 기준 휴무자와 일치합니다.</p>'}<p class="small muted">엑셀 명단은 업로드한 배차일지의 휴무자 칸입니다. 앱 기준은 앱에 등록된 접속 허용 기사 중 이날 배차에 이름이 없는 사람입니다.</p>`;
+    return;
+   }
    $('#dpOff').innerHTML=`<h4>휴무자 (${off.length}명)</h4><p>${off.map(e).join(', ')||'없음'}</p><p class="small muted">휴무자는 앱에 등록된 접속 허용 기사 중 이날 배차에 이름이 없는 사람입니다. 휴직·신규 입사 여부는 구분하지 않습니다.</p>`;
   }
   async function editRow(r){
@@ -396,7 +423,7 @@
    $('#dpList').innerHTML=picked.length?`<div class="dp-files">${picked.map((p,i)=>`<div class="dp-file"><span class="dp-kind ${p.kind==='배차일지'?'kd':p.kind==='CSV'||p.kind==='XLS'?'kc':''}">${e(p.kind||'확인 중')}</span><span class="dp-fn">${e(p.file.name)}</span><span class="muted">${e(p.info||'')}</span><span class="muted">${kb(p.file.size)}</span><button type="button" class="btn secondary" data-rm="${i}">지우기</button></div>`).join('')}</div>`:'';
    document.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{picked.splice(Number(b.dataset.rm),1);scan();});
   }
-  async function readFile(item,csvRecs,xlsRecs,dayRecs){
+  async function readFile(item,csvRecs,xlsRecs,dayRecs,dayOff){
    const file=item.file,ext=file.name.split('.').pop().toLowerCase();item.kind='';item.info='';
    try{
     const buf=await file.arrayBuffer();let rows;
@@ -410,9 +437,13 @@
      if(names.includes(core.DAILY_SHEET)){
       // 배차일지 엑셀: 시각을 숫자로 읽어야 하므로 cellDates 없이 다시 읽는다
       const wb=XLSX.read(buf,{type:'array',raw:true});
-      const r=core.dailyRecords(XLSX.utils.sheet_to_json(wb.Sheets[core.DAILY_SHEET],{header:1,raw:true,defval:''}),file.name);
+      const ws=wb.Sheets[core.DAILY_SHEET];
+      let fi=null;
+      try{const fr=window.XlsxFill?await window.XlsxFill.read(buf,core.DAILY_SHEET):null;const rg=XLSX.utils.decode_range(ws['!ref']||'A1');if(fr)fi={grid:fr.grid,r0:rg.s.r,c0:rg.s.c};}catch{fi=null;}
+      const r=core.dailyRecords(XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:''}),file.name,fi);
       item.kind='배차일지';readErrors.push(...r.errors);dayRecs.push(...r.records);
-      item.info=r.date&&r.records.length?`${core.dateLabel(r.date).md} · ${r.records.length}줄`:'읽지 못함';
+      if(r.date&&r.off)dayOff.set(r.date,r.off);
+      item.info=r.date&&r.records.length?`${core.dateLabel(r.date).md} · ${r.records.length}줄${r.off?` · 휴무자 ${r.off.length}명`:''}${fi?' · 색상 읽음':''}`:'읽지 못함';
       return;
      }
      const wb=XLSX.read(buf,{type:'array',cellDates:true,raw:true});
@@ -432,13 +463,13 @@
    try{
     do{
      again=false;merged=[];readErrors=[];
-     const csvRecs=[],xlsRecs=[],dayRecs=[];
+     const csvRecs=[],xlsRecs=[],dayRecs=[],dayOff=new Map();
      drawList();
-     for(const it of picked)await readFile(it,csvRecs,xlsRecs,dayRecs);
+     for(const it of picked)await readFile(it,csvRecs,xlsRecs,dayRecs,dayOff);
      if(my!==epoch)return;
      if(picked.length){
       if(!dayRecs.length&&(!csvRecs.length||!xlsRecs.length))readErrors.push('CSV(배차시간표)와 XLS(승무원표)를 함께 올려야 합니다. 배차일지 엑셀은 1개만 올려도 됩니다.');
-      else merged=core.merge(csvRecs,xlsRecs,dayRecs);
+      else merged=core.merge(csvRecs,xlsRecs,dayRecs,dayOff);
       try{users=await api('users');}catch{users=[];}
       try{const days=await api('dp_days');existing=new Map(days.map(d=>[d.date,d]));}catch{}
      }
@@ -478,6 +509,13 @@
     const part=sel.slice(i,i+7);
     const r=await api('dp_upload',{days:part.map(d=>({date:d.date,source,rows:d.rows}))});saved+=r.saved.length;
    }
+   // v2.10 특이사항·색상·휴무자 표 (실패해도 배차 저장은 그대로 유지)
+   let exFail=0;
+   for(const d of sel){
+    if(!d.extras)continue;
+    try{await api('dx_save',{date:d.date,rows:d.extras.rows,off:d.extras.off});}catch(x){exFail++;}
+   }
+   if(exFail)ctx.toast(`배차는 저장했지만 ${exFail}일치의 특이사항·색상·휴무자 정보는 저장하지 못했습니다. 같은 파일을 한 번 더 올려 주세요.`,true);
    ctx.toast(`${saved}일치 배차를 저장했습니다.`);
    merged=[];readErrors=[];picked=[];drawList();drawPreview();await loadDays();
   });

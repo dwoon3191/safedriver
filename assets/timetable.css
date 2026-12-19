@@ -72,9 +72,15 @@
 .tt-ft.wd{font-size:15px}.tt-ft.wd th,.tt-ft.wd td{padding:6px 3px}
 .tt-ftn{font-size:14.5px;color:#4d6b83;margin:6px 2px 0}
 /* 관리자 */
-.tt-sel{display:flex;gap:12px;flex-wrap:wrap;margin:0 0 12px}
-.tt-sel label{display:flex;gap:8px;align-items:center;font-size:16px}
-.tt-sel select{font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
+.tt-sel{display:flex;gap:10px 14px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
+.tt-sel label{display:flex;gap:6px;align-items:center;font-size:15px;white-space:nowrap;flex:0 0 auto}
+.tt-sel label.f1{flex:1 1 190px;min-width:0}
+.tt-sel select,.tt-sel input[type=date]{font:inherit;font-size:15px;padding:7px 8px;border:1px solid var(--line);border-radius:10px;min-width:0}
+.tt-sel label.f1 select{flex:1 1 auto;width:100%;min-width:0}
+.tt-sel #ttR{width:118px}
+.tt-sel input[type=date]{width:144px;font-size:14.5px;padding:7px 6px}
+.tt-xg{display:flex;gap:10px;align-items:center;flex:0 0 auto}
+.tt-sel .btn{white-space:nowrap;flex:0 0 auto;padding:8px 14px;font-size:15px}
 .tt-bars{background:#fff;border:1px solid var(--line);border-radius:14px;padding:8px 14px;margin-bottom:12px}
 .tt-bar{display:grid;grid-template-columns:96px 1fr 60px;gap:8px;align-items:center;font-size:15px;margin:5px 0}
 .tt-bar i{display:block;height:12px;border-radius:6px;background:#d9e1ea;overflow:hidden}
@@ -159,3 +165,101 @@
 .tt-tag.nw{box-shadow:0 0 0 2px #e11d48 inset}
 .tt-newban{background:#fff1f2;border:1px solid #fecdd3;color:#9f1239;border-radius:10px;padding:10px 14px;margin:0 0 12px;font-size:15px}
 .tt-hist li.nw{background:#fff8e6}
+
+/* 운행보고 현황: 유형별 표 */
+.tt-flt button b{margin-left:3px;font-weight:700}
+.tt-flt button.ml{margin-left:auto}
+.tt-flt button.nwc{border-color:#e11d48;color:#b4123a}.tt-flt button.nwc.on{background:#e11d48;color:#fff;border-color:#e11d48}
+.tt-sec{background:#fff;border:1px solid var(--line);border-radius:14px;margin-bottom:12px;overflow:hidden}
+.tt-sh{display:flex;align-items:center;gap:8px;padding:9px 14px;border-bottom:1px solid var(--line);background:#f3f6fa}
+.tt-sh small{color:#4d6b83;font-size:14px}
+.tt-tp{font-size:14.5px;font-weight:700;padding:3px 12px;border-radius:999px;background:#eef2f6;color:#33516a}
+.tt-tp.acc{background:#fde8e8;color:#b91c1c}.tt-tp.flt{background:#fff1e0;color:#9a4b00}.tt-tp.car{background:#e8f1fd;color:#0b2f50}.tt-tp.dly{background:#fff4d6;color:#7a4b00}.tt-tp.chk{background:#f3e8ff;color:#6b21a8}
+.tt-et{width:100%;border-collapse:collapse;table-layout:fixed;font-size:15.5px;min-width:620px}
+.tt-et col.c1{width:15%}.tt-et col.c2{width:13%}.tt-et col.c3{width:9%}.tt-et col.c4{width:30%}.tt-et col.c5{width:33%}
+.tt-et th{text-align:left;font-weight:400;font-size:13.5px;color:#4d6b83;padding:6px 12px;border-bottom:1px solid var(--line);background:#fafbfd}
+.tt-et td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
+.tt-et tbody tr:first-child td{border-top:0}
+.tt-er{cursor:pointer}.tt-er:hover{background:#e8f1fd}
+.tt-er.nw{background:#fff8e6;box-shadow:inset 4px 0 0 #e11d48}.tt-er.nw:hover{background:#ffefc2}
+.tt-mm{white-space:pre-wrap}
+.tt-lb{display:inline-block;font-size:12.5px;font-weight:700;color:#4d6b83;margin-right:6px}
+.tt-mut{color:#6b7f90}
+
+/* v2.10 기사 운행시간표(보고): 왼쪽 회차띠 + 한 줄 출발 + [대차][보고] */
+.tt-run{display:flex;padding:0;border-width:2px}
+.tt-rl{flex:0 0 64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:8px 2px;text-align:center;background:#f3f6fa;border-right:2px solid var(--line)}
+.tt-run.am .tt-rl{background:#e8f1fd;border-right-color:#6fa3e6}.tt-run.pm .tt-rl{background:#fff1e0;border-right-color:#e8a45c}
+.tt-rl i{font-style:normal;font-size:12px;font-weight:700;color:#fff;padding:1px 8px;border-radius:999px;background:#8aa0b2;margin-bottom:2px}
+.tt-run.am .tt-rl i{background:#2f6fc7}.tt-run.pm .tt-rl i{background:#c4641a}
+.tt-rl b{font-size:30px;line-height:1}.tt-rl span{font-size:14px;font-weight:700}
+.tt-rl em{font-style:normal;font-size:12px;color:#4d6b83}.tt-rl small{font-size:10.5px;color:#6a7787}
+.tt-rb{flex:1;min-width:0;padding:4px 8px 6px}
+.tt-run.past{opacity:.55}
+.tt-sl{grid-template-columns:1fr 62px 62px;gap:6px;align-items:center;margin:6px 0;padding-bottom:6px;border-bottom:1px dashed var(--line)}
+.tt-sl:last-child{border-bottom:0}
+.tt-tm b{font-size:22px}.tt-tm .tt-cr{font-size:14px;color:#33516a;font-weight:700}
+.tt-tm .tt-cr.chg{color:#b45309}
+.tt-tm .tt-rd{font-size:13px;color:#b91c1c;font-weight:700}
+.tt-sl.rpd{background:#fff5f5;border-radius:10px}
+.tt-bt{font:inherit;font-size:17px;font-weight:800;min-height:48px;border-radius:12px;border:2px solid #1d6fd6;background:#fff;color:#1d6fd6;cursor:pointer;padding:0}
+.tt-bt.dc.chg{background:#fff4d6;border-color:#d99a00;color:#8a5a00}
+.tt-bt.rp{background:#1d6fd6;color:#fff}
+.tt-bt.rp.done{background:#b91c1c;border-color:#b91c1c}
+.tt-bt.open{background:#e9eef4;color:#33516a;border-color:#8aa0b2}
+.tt-bt:disabled{opacity:.45;cursor:default}
+.tt-pt2{display:block;font-size:16px;margin-bottom:6px}
+.tt-ch{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.tt-ch .tt-btn{flex:1;min-width:120px}
+.tt-og{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tt-og .tt-opt{border:2px solid var(--line);border-radius:12px;padding:14px 8px;justify-content:center;font-size:18px;font-weight:700}
+.tt-og .tt-opt:first-child{border-top:2px solid var(--line)}
+.tt-og .tt-opt.on{background:#fde8e8;border-color:#b91c1c;color:#b91c1c}
+.tt-og .tt-bx{display:none}
+.tt-fq{margin-top:10px;padding:10px;border-radius:10px;background:#fff4d6;display:flex;flex-direction:column;gap:4px;font-size:14px}
+.tt-fq b{font-size:16px}
+
+/* v2.10b 전체 시간표 압축: 머리줄은 표 밖으로, 표는 촘촘하게 */
+.tt-fhd{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:0 2px 2px;font-size:15px;color:#33516a}
+.tt-fhd b{font-size:20px;color:#10283d}
+.tt-fhs{font-size:14px;color:#6a7787;margin:0 2px 6px}
+.tt-ft{font-size:17px;min-width:0}
+.tt-ft th,.tt-ft td{padding:3px 6px;line-height:1.25}
+.tt-ft.wd{font-size:14.5px}.tt-ft.wd th,.tt-ft.wd td{padding:3px 3px}
+.tt-ft tr>*:first-child{width:46px}
+/* v2.10b 홈 타일: 아이콘·제목 일직선, 제목은 두 줄 고정 */
+.hm-grid.hm-s .hm-tile.s{justify-content:flex-start;min-height:158px;padding:30px 4px 12px;gap:6px}
+.hm-grid.hm-s .hm-tile.s b{min-height:2.5em;display:flex;align-items:center;justify-content:center;font-size:16.5px;line-height:1.25;word-break:keep-all}
+.hm-grid.hm-s .hm-tile.s small{word-break:keep-all}
+.hm-grid.hm-s .hm-tile.hm-bar{grid-column:1/-1;flex-direction:row;justify-content:space-between;align-items:center;min-height:0;padding:16px 18px;gap:10px;text-align:left}
+.hm-tile.hm-bar b{font-size:18px}.hm-tile.hm-bar small{margin-right:auto;font-size:14px}
+.hm-tile.hm-bar span{font-size:24px;color:#6a7787;line-height:1}
+/* v2.10b 만근 박스: 어두운 머리 배경과 확 대비되는 노란색 */
+.hm-wd{background:#ffd23f;color:#0b2f50;box-shadow:0 2px 0 rgba(0,0,0,.25);min-width:112px}
+.hm-wd small{opacity:1;font-weight:700;color:#5a4300}
+.hm-wd b{font-size:26px;color:#0b2f50}
+.hm-wd span{font-size:14px}
+.hm-wd span.on{color:#0a6b2d}.hm-wd span.off{color:#8a3b00}
+.hm-wd em{font-weight:800;font-size:14px;border-top-color:rgba(11,47,80,.3);color:#0b2f50}
+.hm-wd i{opacity:1;color:#5a4300}
+
+/* v2.10c 오늘 근무 카드 안 "내일 근무" 버튼 */
+.hm-today{position:relative}
+.hm-tm{position:absolute;top:10px;right:10px;font:inherit;font-size:14px;font-weight:800;padding:7px 12px;border-radius:999px;border:1.5px solid currentColor;background:rgba(255,255,255,.75);color:#1d4f8f;cursor:pointer;line-height:1}
+.hm-today.pm .hm-tm{color:#8a4b00}
+.hm-today.off .hm-tm{color:#33516a}
+.hm-tm:focus-visible{outline:4px solid #ffbf47;outline-offset:2px}
+.hm-today small{padding-right:96px}
+
+.hm-cta{display:flex;flex-direction:column;align-items:center;gap:2px;line-height:1.2}
+.hm-cta small{font-size:16px;font-weight:700;opacity:.92}
+.hm-wrap{word-break:keep-all}
+
+/* 보고 패널 하단: 좌우 같은 폭, 줄바꿈 없이 한 줄 (글자는 화면 폭에 맞춰 15~18px) */
+.tt-fin{display:flex;gap:8px;margin-top:8px}
+.tt-fin .tt-btn{flex:1 1 0;min-width:0;white-space:nowrap;word-break:keep-all;font-size:clamp(15px,4.6vw,18px);padding:13px 4px;text-align:center}
+
+/* 홈 큰 버튼은 한 줄 유지 */
+.hm-cta{display:block;line-height:1.3}
+/* 상단 제목은 어느 폭에서도 한 줄 */
+.topbar h2#pageTitle{white-space:nowrap;font-size:clamp(17px,5.4vw,22px)}
+.topbar>div:first-of-type{min-width:0}
