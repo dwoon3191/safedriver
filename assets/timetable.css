@@ -176,7 +176,7 @@
 .tt-tp{font-size:14.5px;font-weight:700;padding:3px 12px;border-radius:999px;background:#eef2f6;color:#33516a}
 .tt-tp.acc{background:#fde8e8;color:#b91c1c}.tt-tp.flt{background:#fff1e0;color:#9a4b00}.tt-tp.car{background:#e8f1fd;color:#0b2f50}.tt-tp.dly{background:#fff4d6;color:#7a4b00}.tt-tp.chk{background:#f3e8ff;color:#6b21a8}
 .tt-et{width:100%;border-collapse:collapse;table-layout:fixed;font-size:15.5px;min-width:620px}
-.tt-et col.c1{width:15%}.tt-et col.c2{width:13%}.tt-et col.c3{width:9%}.tt-et col.c4{width:30%}.tt-et col.c5{width:33%}
+.tt-et col.c1{width:14%}.tt-et col.cp{width:9%}.tt-et col.c2{width:12%}.tt-et col.c3{width:8%}.tt-et col.c4{width:28%}.tt-et col.c5{width:29%}.tt-pc{font-variant-numeric:tabular-nums;color:#33516a;font-weight:700}
 .tt-et th{text-align:left;font-weight:400;font-size:13.5px;color:#4d6b83;padding:6px 12px;border-bottom:1px solid var(--line);background:#fafbfd}
 .tt-et td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
 .tt-et tbody tr:first-child td{border-top:0}
@@ -263,3 +263,5 @@
 /* 상단 제목은 어느 폭에서도 한 줄 */
 .topbar h2#pageTitle{white-space:nowrap;font-size:clamp(17px,5.4vw,22px)}
 .topbar>div:first-of-type{min-width:0}
+
+.tt-nbtn{font:inherit;font-size:14px;font-weight:700;margin-left:8px;padding:4px 12px;border-radius:999px;border:1.5px solid #e11d48;background:#fff;color:#b4123a;cursor:pointer}

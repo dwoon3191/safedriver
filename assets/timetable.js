@@ -286,7 +286,6 @@
   const today=dc.seoulDate(0);
   date=(days.find(x=>x.date<=today)||days[0]||{}).date||'';
   const firstNew=days.find(x=>newOf(x.date)>0);if(firstNew)date=firstNew.date;
-  if(newOf(date)>0)filt='new';
   async function load(){
    if(!date){data={reg:false};draw();return;}
    $('#page').innerHTML='<div class="tt-wrap wide"><p class="tt-note">불러오는 중…</p></div>';
@@ -384,11 +383,11 @@
    const nNew=evs.filter(x=>x.nw).length+chks.filter(x=>x.nw).length;
    const merge=(cnt.delay+cnt.etc)<=8;
    const shown=x=>filt==='new'?x.nw:filt==='ev'?true:x.k===filt;
-   const rowH=(x,lab)=>`<tr class="tt-er${x.nw?' nw':''}" data-r="${e(x.it.route)}" data-s="${e(x.it.seq)}" data-h="${x.sft}"><td class="tt-c1"><b>${e(rt6(x.it.route))}</b> · ${e(x.it.seq)}</td><td>${e(x.nm)}${x.nw?'<i class="tt-n">새</i>':''}</td><td><span class="tt-bd ${x.sft}">${SL[x.sft]}</span></td><td class="${x.gray?'tt-mut':''}">${lab?`<small class="tt-lb">${lab}</small>`:''}${e(x.det)}</td><td class="tt-mm">${x.memo?e(x.memo):'<span class="tt-none">-</span>'}</td></tr>`;
-   const secH=(cls,title,arr,labf)=>arr.length?`<div class="tt-sec"><div class="tt-sh"><span class="tt-tp ${cls}">${title}</span><small>${arr.length}건</small></div><div class="tt-scroll"><table class="tt-et"><colgroup><col class="c1"><col class="c2"><col class="c3"><col class="c4"><col class="c5"></colgroup><thead><tr><th>노선 · 순번</th><th>기사</th><th>근무</th><th>내용</th><th>기타사항</th></tr></thead><tbody>${arr.map(x=>rowH(x,labf?labf(x):'')).join('')}</tbody></table></div></div>`:'';
+   const rowH=(x,lab)=>`<tr class="tt-er${x.nw?' nw':''}" data-r="${e(x.it.route)}" data-s="${e(x.it.seq)}" data-h="${x.sft}"><td class="tt-c1"><b>${e(rt6(x.it.route))}</b> · ${e(x.it.seq)}</td><td class="tt-pc">${e(dc.carShort(x.it.car)||'-')}</td><td>${e(x.nm)}${x.nw?'<i class="tt-n">새</i>':''}</td><td><span class="tt-bd ${x.sft}">${SL[x.sft]}</span></td><td class="${x.gray?'tt-mut':''}">${lab?`<small class="tt-lb">${lab}</small>`:''}${e(x.det)}</td><td class="tt-mm">${x.memo?e(x.memo):'<span class="tt-none">-</span>'}</td></tr>`;
+   const secH=(cls,title,arr,labf)=>arr.length?`<div class="tt-sec"><div class="tt-sh"><span class="tt-tp ${cls}">${title}</span><small>${arr.length}건</small></div><div class="tt-scroll"><table class="tt-et"><colgroup><col class="c1"><col class="cp"><col class="c2"><col class="c3"><col class="c4"><col class="c5"></colgroup><thead><tr><th>노선 · 순번</th><th>배차차량</th><th>기사</th><th>근무</th><th>내용</th><th>기타사항</th></tr></thead><tbody>${arr.map(x=>rowH(x,labf?labf(x):'')).join('')}</tbody></table></div></div>`:'';
    let list='';
    if(filt==='work'){
-    list=works.length?`<div class="tt-sec"><div class="tt-sh"><span class="tt-tp etc">전체 근무</span><small>${works.length}건</small></div><div class="tt-scroll"><table class="tt-et"><colgroup><col class="c1"><col class="c2"><col class="c3"><col class="c4"><col class="c5"></colgroup><thead><tr><th>노선 · 순번</th><th>기사</th><th>근무</th><th>운행차량</th><th>기록</th></tr></thead><tbody>${works.map(x=>rowH(x,'')).join('')}</tbody></table></div></div>`:'';
+    list=works.length?`<div class="tt-sec"><div class="tt-sh"><span class="tt-tp etc">전체 근무</span><small>${works.length}건</small></div><div class="tt-scroll"><table class="tt-et"><colgroup><col class="c1"><col class="cp"><col class="c2"><col class="c3"><col class="c4"><col class="c5"></colgroup><thead><tr><th>노선 · 순번</th><th>배차차량</th><th>기사</th><th>근무</th><th>운행차량</th><th>기록</th></tr></thead><tbody>${works.map(x=>rowH(x,'')).join('')}</tbody></table></div></div>`:'';
    }else if(filt==='chk'){
     list=secH('chk','확인 필요',chks,0);
    }else{
@@ -406,12 +405,12 @@
    list=list||'<p class="tt-none">해당하는 내용이 없습니다.</p>';
    const chip=(f,t,n,cls)=>`<button type="button" data-f="${f}" class="${filt===f?'on':''}${cls?' '+cls:''}">${t}${n===undefined?'':` <b>${n}</b>`}</button>`;
    h+=`<div class="tt-sum"><div class="tt-stat"><b>${nwork}</b><span>근무</span></div><div class="tt-stat"><b>${nrs}</b><span>예비 순번</span></div><div class="tt-stat"><b>${nsp}</b><span>특이사항 있는 근무</span></div><div class="tt-stat"><b>${nchg}</b><span>차량 변경 포함</span></div><div class="tt-stat"><b>${nchk}</b><span>확인 필요</span></div></div>
-    ${newOf(date)>0?`<div class="tt-newban"><b>새 보고 ${newOf(date)}건</b> — 마지막으로 이 화면을 연 뒤 기사가 새로 입력하거나 고친 기록입니다. 아래에서 <i class="tt-n">새</i> 표시가 붙은 줄을 확인하세요.</div>`:''}
+    ${newOf(date)>0?`<div class="tt-newban"><b>새 보고 ${newOf(date)}건</b> — 마지막으로 이 화면을 연 뒤 기사가 새로 입력하거나 고친 기록입니다. 아래 전체 목록에서 <i class="tt-n">새</i> 표시가 붙은 줄을 확인하세요. 새 보고만 보려면 <button type="button" class="tt-nbtn" data-f="new">새 보고만 보기</button></div>`:''}
     <div class="tt-flt">${chip('ev','전체',evs.length)}${KT.map(t=>chip(t[0],t[1],cnt[t[0]])).join('')}${newOf(date)>0?chip('new','새 보고만',nNew,'nwc'):''}${chip('chk','확인 필요',chks.length,'ml')}${chip('work','전체 근무',works.length)}</div>${list}`;
    return h;
   }
   function bindDay(){
-   const d=$('#ttD');if(d)d.onchange=()=>{date=d.value;xs='';xe='';if(newOf(date)>0&&filt==='ev')filt='new';if(newOf(date)===0&&filt==='new')filt='ev';data=null;load();};
+   const d=$('#ttD');if(d)d.onchange=()=>{date=d.value;xs='';xe='';if(newOf(date)===0&&filt==='new')filt='ev';data=null;load();};
    const x1=$('#ttX1'),x2=$('#ttX2');
    if(x1)x1.onchange=()=>{xs=x1.value;};if(x2)x2.onchange=()=>{xe=x2.value;};
    const xb=$('#ttXl');if(xb)xb.onclick=async()=>{
@@ -446,7 +445,7 @@
     XLSX.utils.book_append_sheet(wb,we,'사건별');XLSX.utils.book_append_sheet(wb,ws,'근무별');
     XLSX.writeFile(wb,'운행보고현황_'+(a===z?a:a+'_'+z)+(rf?'_'+rt6(rf)+'번':'')+'.xlsx');ctx.toast('엑셀을 내려받았습니다. 사건별 '+evs.length+'건 · 근무별 '+rows.length+'줄('+ds.length+'일)');};
    const r=$('#ttR');if(r)r.onchange=()=>{rf=r.value;draw();};
-   document.querySelectorAll('.tt-flt button').forEach(b=>b.onclick=()=>{filt=b.dataset.f;draw();});
+   document.querySelectorAll('.tt-flt button,.tt-nbtn').forEach(b=>b.onclick=()=>{filt=b.dataset.f;draw();});
    document.querySelectorAll('.tt-er[data-r]').forEach(el=>el.onclick=()=>detail(el.dataset.r,Number(el.dataset.s),el.dataset.h));
   }
   async function detail(rt,seq,sft){
