@@ -297,3 +297,8 @@ input,textarea,select{width:100%;padding:11px 12px;border:1px solid #cbd8e2;bord
 .drv-flt{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0}
 .drv-flt label{display:flex;align-items:center;gap:8px;white-space:nowrap;min-width:0}
 .drv-flt select{flex:1;min-width:0;width:100%}
+
+/* v2.11 글자 크기 선택 */
+.fs-row{display:flex;gap:8px;margin-top:8px}
+.fs-btn{flex:1;font:inherit;font-size:18px;font-weight:700;min-height:52px;border:2px solid #b9cde6;border-radius:12px;background:#fff;color:#1d4f8f;cursor:pointer}
+.fs-btn.on{background:#0b2f50;border-color:#0b2f50;color:#fff}

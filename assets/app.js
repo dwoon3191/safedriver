@@ -2,6 +2,11 @@
   'use strict';
 
   const $ = selector => document.querySelector(selector);
+  // 글자 크기(이 기기에만 저장): 보통 100% · 크게 115% · 아주 크게 130%
+  const FS_KEY = 'dw_font_scale', FS = [['1', '보통'], ['1.15', '크게'], ['1.3', '아주 크게']];
+  const fsGet = () => { try { const v = localStorage.getItem(FS_KEY); return FS.some(x => x[0] === v) ? v : '1'; } catch { return '1'; } };
+  const fsApply = v => { document.documentElement.style.zoom = v === '1' ? '' : v; };
+  fsApply(fsGet());
   const $$ = selector => [...document.querySelectorAll(selector)];
   const state = {
     cfg: null,
@@ -1505,8 +1510,14 @@
   function settingsPage() {
     $('#page').innerHTML = `<div class="grid cols-2">
       <div class="card"><h3>비밀번호 변경</h3><div class="form-grid"><label>현재 비밀번호<input id="spOld" type="password"></label><label>새 비밀번호<input id="spNew" type="password"></label></div><button id="spBtn" class="btn primary">변경</button></div>
+      ${state.session.role !== 'admin' ? `<div class="card"><h3>글자 크기</h3><p class="small muted">이 휴대폰에서만 적용됩니다.</p><div class="fs-row">${FS.map(([v, t]) => `<button type="button" class="fs-btn${fsGet() === v ? ' on' : ''}" data-fs="${v}">${t}</button>`).join('')}</div></div>` : ''}
       ${state.session.role === 'admin' ? `<div class="card"><h3>Supabase 연결</h3><p class="small muted">관리자 설치 단계에서만 등록합니다. 기사 계정에는 이 메뉴가 표시되지 않습니다.</p><label>URL<input id="cfgUrl" value="${esc(state.cfg.url)}"></label><label>anon/publishable key<textarea id="cfgKey" rows="3">${esc(state.cfg.key)}</textarea></label><div class="toolbar"><button id="cfgBtn" class="btn secondary">현재 브라우저 저장</button><button id="cfgDownloadBtn" class="btn primary">배포용 config.js 생성</button></div><p class="small muted">생성한 config.js를 웹앱 루트에 1회 배포하면 기사 휴대전화에서는 URL/key 입력 없이 로그인합니다. 업데이트 ZIP은 config.js를 제외하여 운영값을 보존합니다.</p></div>
 ` : ''}</div>`;
+    $$('.fs-btn').forEach(b => b.onclick = () => {
+      try { localStorage.setItem(FS_KEY, b.dataset.fs); } catch {}
+      fsApply(b.dataset.fs);
+      $$('.fs-btn').forEach(x => x.classList.toggle('on', x === b));
+    });
     $('#spBtn').onclick = async () => {
       try { await rpc('app_change_password', { p_token: token(), p_old_password: $('#spOld').value, p_new_password: $('#spNew').value }); toast('비밀번호를 변경했습니다.'); } catch (error) { toast(error.message, true); }
     };

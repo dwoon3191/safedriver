@@ -354,10 +354,10 @@
   let dayRows=[],off=[];
   async function loadDay(){
    const d=$('#dpDate').value;if(!d)return;
-   const r=await api('dp_day',{date:d});dayRows=r.rows||[];off=r.off||[];fileOff=null;drawDay();
-   try{const x=await api('dx_day',{date:d});if(x&&x.registered&&x.extras&&Array.isArray(x.off_file)&&x.off_file.length){fileOff={file:x.off_file,app:Array.isArray(x.off_app)?x.off_app:off};if($('#dpDate').value===d)drawDay();}}catch(_){}
+   const r=await api('dp_day',{date:d});dayRows=r.rows||[];off=r.off||[];fileOff=null;noExtra=false;drawDay();
+   try{const x=await api('dx_day',{date:d});if(x&&x.registered){let ch=false;if(x.extras&&Array.isArray(x.off_file)&&x.off_file.length){fileOff={file:x.off_file,app:Array.isArray(x.off_app)?x.off_app:off};ch=true;}else if(!x.extras){noExtra=true;ch=true;}if(ch&&$('#dpDate').value===d)drawDay();}}catch(_){}
   }
-  let fileOff=null;
+  let fileOff=null,noExtra=false;
   const chgOf=r=>{if(!r.orig_set)return{am:false,pm:false};return{am:(r.am_name||'')!==(r.am_orig||''),pm:(r.pm_name||'')!==(r.pm_orig||'')};};
   const nameCell=(nm,changed,orig)=>`<td${changed?' class="dpChgCell"':''}>${e(nm||'')}${changed?` <span class="dpChgBadge" title="원래 배차: ${e(orig||'없음')}">변경</span><span class="dpChgOrig">원래 ${e(orig||'없음')}</span>`:''}</td>`;
   function drawDay(){
@@ -367,7 +367,7 @@
    const changes=[];dayRows.forEach(r=>{const c=chgOf(r),when=r.edited_at?new Date(r.edited_at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
     if(c.am)changes.push(`<li>${e(r.route)}번 ${e(r.seq)}순번 · 오전 <b>${e(r.am_orig||'없음')}</b> → <b>${e(r.am_name||'없음')}</b> <span class="muted">(${e(when)} ${e(r.edited_by||'')})</span></li>`);
     if(c.pm)changes.push(`<li>${e(r.route)}번 ${e(r.seq)}순번 · 오후 <b>${e(r.pm_orig||'없음')}</b> → <b>${e(r.pm_name||'없음')}</b> <span class="muted">(${e(when)} ${e(r.edited_by||'')})</span></li>`);});
-   $('#dpSummary').innerHTML=`<p>운행 ${dayRows.length}줄 · 오전반 <b>${am}</b>명 · 오후반 <b>${pm}</b>명 · 휴무자 <b>${off.length}</b>명</p>${changes.length?`<div class="dpChgBox"><b>이 날짜 배차 변경 ${changes.length}건</b> (업로드 원본 대비)<ul>${changes.join('')}</ul></div>`:'<p class="small muted">이 날짜 배차 변경 없음 (업로드 원본 그대로)</p>'}`;
+   $('#dpSummary').innerHTML=`${noExtra?'<div class="notice warn">이 날짜는 특이사항·셀 색상·엑셀 휴무자 자료가 저장되어 있지 않습니다. 배차일지 엑셀을 다시 올리면 저장됩니다. (기사 화면의 전체 배차표에는 특이사항과 색이 비어 보입니다.)</div>':''}<p>운행 ${dayRows.length}줄 · 오전반 <b>${am}</b>명 · 오후반 <b>${pm}</b>명 · 휴무자 <b>${off.length}</b>명</p>${changes.length?`<div class="dpChgBox"><b>이 날짜 배차 변경 ${changes.length}건</b> (업로드 원본 대비)<ul>${changes.join('')}</ul></div>`:'<p class="small muted">이 날짜 배차 변경 없음 (업로드 원본 그대로)</p>'}`;
    $('#dpTable').innerHTML=`<table><thead><tr><th>연번</th><th>차량</th><th>노선</th><th>순번</th><th>오전반</th><th>출발</th><th>오후반</th><th>출발</th><th></th></tr></thead><tbody>${list.map((r,i)=>`<tr${(chgOf(r).am||chgOf(r).pm)?' class="dpChgRow"':''}><td>${i+1}</td><td>${e(core.carShort(r.car))}</td><td>${e(r.route)}</td><td>${e(r.seq)}</td>${nameCell(r.am_name,chgOf(r).am,r.am_orig)}<td>${e(core.fmtTime(r.am_time))}</td>${nameCell(r.pm_name,chgOf(r).pm,r.pm_orig)}<td>${e(core.fmtTime(r.pm_time))}</td><td><button class="btn secondary" data-rowedit="${dayRows.indexOf(r)}">기사 변경</button></td></tr>`).join('')||'<tr><td colspan="9">조건에 맞는 줄이 없습니다.</td></tr>'}</tbody></table>`;
    document.querySelectorAll('[data-rowedit]').forEach(b=>b.onclick=run(()=>editRow(dayRows[Number(b.dataset.rowedit)])));
    if(fileOff){
