@@ -185,7 +185,8 @@ window.MonthlyReports=(()=>{
   $('#mrFailures').onclick=()=>csv('등록_확인필요.csv',[['파일','기사계정','분석월','상태'],...pending.filter(p=>!p.state.startsWith('등록 완료')).map(p=>[p.file.name,p.user,p.month,p.state])]);draw();
  }
  function drivers(){
-  $('#page').innerHTML=`<div class="card"><div class="drv-hd"><h3>기사 계정·공단 이름 연결</h3><div class="drv-act"><button id="newDriver" class="btn primary">신규 기사 등록</button><button id="linkAll" class="btn secondary">전체 연결 (미연결 기사)</button></div></div><p>계정 삭제는 접속 중단 방식입니다. 과거 보고서·피드백은 보존됩니다. 휴직 여부와 접속 허용은 별개입니다.</p><p id="drvSummary"></p><div id="usBox"></div><div class="drv-flt"><label>재직 구분 <select id="empFilter"><option value="재직">재직</option><option value="휴직">휴직</option><option value="퇴사">퇴사</option><option value="">전체</option></select></label> <label>비밀번호 <select id="pwFilter"><option value="">전체</option><option value="tried">접속했지만 미변경</option><option value="never">미접속</option><option value="done">변경 완료</option></select></label></div><div class="table-wrap"><table><tr><th>기사</th><th>재직</th><th>접속</th><th>비밀번호</th><th>최근 로그인</th><th>관리</th></tr>${users.map(u=>`<tr data-uid="${u.id}" data-emp="${e(u.employment||'재직')}" data-pw="${!u.must_change_password?'done':(u.last_login_at?'tried':'never')}"><td>${nameCell(u)}</td><td>${e(u.employment||'재직')}</td><td>${u.active?'허용':'중단'}</td><td>${u.must_change_password?(u.last_login_at?'<b>미변경</b>':'미변경 (미접속)'):'변경 완료'}</td><td>${u.last_login_at?e(new Date(u.last_login_at).toLocaleString('ko-KR')):'-'}</td><td><button class="btn secondary" data-edit="${u.id}">정보·연결 수정</button> <button class="btn secondary" data-reset="${u.id}">비밀번호 초기화</button> <button class="btn danger" data-delete="${u.id}">계정 삭제(접속중단)</button></td></tr>`).join('')}</table></div></div>`;
+  lkLoad();
+  $('#page').innerHTML=`<div id="lkBox"></div><div class="card"><div class="drv-hd"><h3>기사 계정·공단 이름 연결</h3><div class="drv-act"><button id="newDriver" class="btn primary">신규 기사 등록</button><button id="linkAll" class="btn secondary">전체 연결 (미연결 기사)</button></div></div><p>계정 삭제는 접속 중단 방식입니다. 과거 보고서·피드백은 보존됩니다. 휴직 여부와 접속 허용은 별개입니다.</p><p id="drvSummary"></p><div id="usBox"></div><div class="drv-flt"><label>재직 구분 <select id="empFilter"><option value="재직">재직</option><option value="휴직">휴직</option><option value="퇴사">퇴사</option><option value="">전체</option></select></label> <label>비밀번호 <select id="pwFilter"><option value="">전체</option><option value="tried">접속했지만 미변경</option><option value="never">미접속</option><option value="done">변경 완료</option></select></label></div><div class="table-wrap"><table><tr><th>기사</th><th>재직</th><th>접속</th><th>비밀번호</th><th>최근 로그인</th><th>관리</th></tr>${users.map(u=>`<tr data-uid="${u.id}" data-emp="${e(u.employment||'재직')}" data-pw="${!u.must_change_password?'done':(u.last_login_at?'tried':'never')}"><td>${nameCell(u)}</td><td>${e(u.employment||'재직')}</td><td>${u.active?'허용':'중단'}</td><td>${u.must_change_password?(u.last_login_at?'<b>미변경</b>':'미변경 (미접속)'):'변경 완료'}</td><td>${u.last_login_at?e(new Date(u.last_login_at).toLocaleString('ko-KR')):'-'}</td><td><button class="btn secondary" data-edit="${u.id}">정보·연결 수정</button> <button class="btn secondary" data-reset="${u.id}">비밀번호 초기화</button> <button class="btn danger" data-delete="${u.id}">계정 삭제(접속중단)</button></td></tr>`).join('')}</table></div></div>`;
   let usF='';const usOk=r=>!usF||(r.dataset.us||'').split(' ').includes(usF);
   const drvApply=()=>{const emp=$('#empFilter').value,pw=$('#pwFilter').value;
    const grp=users.filter(u=>!emp||(u.employment||'재직')===emp);
@@ -230,7 +231,30 @@ window.MonthlyReports=(()=>{
    ctx.openModal(`<h3>전체 연결 결과</h3><p>새로 연결 <b>${r.linked}</b>명 · 이미 연결 ${r.already}명</p><h4>같은 이름이 있어 연결하지 못함 (${r.conflicts.length}명)</h4>${list(r.conflicts)}<h4>이름이 비어 있어 연결하지 못함 (${r.empty.length}명)</h4>${list(r.empty)}<p class="small">연결하지 못한 기사는 기사 계정 화면에서 '정보·연결 수정'으로 직접 연결하세요.</p>`);
    await render('drivers',ctx);});document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>form(users.find(u=>u.id===b.dataset.edit)));
   document.querySelectorAll('[data-delete]').forEach(b=>b.onclick=run(async()=>{if(confirm('로그인을 차단하고 기존 세션을 종료합니다. 과거 자료는 보존합니다. 진행할까요?')){await api('user_delete',{id:b.dataset.delete});await render('drivers',ctx);}}));
-  document.querySelectorAll('[data-reset]').forEach(b=>b.onclick=run(async()=>{if(confirm('기존 방식대로 초기 비밀번호 1111로 초기화할까요?')){await ctx.rpc('admin_reset_password',{p_token:ctx.token(),p_user_id:b.dataset.reset});ctx.toast('초기화 완료. 첫 로그인 시 변경해야 합니다.');}}));
+  document.querySelectorAll('[data-reset]').forEach(b=>b.onclick=run(async()=>{if(confirm('기존 방식대로 초기 비밀번호 1111로 초기화할까요?')){await ctx.rpc('admin_reset_password2',{p_token:ctx.token(),p_user_id:b.dataset.reset});ctx.toast('초기화 완료. 첫 로그인 시 변경해야 합니다.');}}));
+ }
+
+ async function lkLoad(){
+  try{const rows=await api('la_locked');if(ctx.state.page!=='drivers'||!$('#lkBox'))return;
+   if(!rows.length){$('#lkBox').innerHTML='';return;}
+   $('#lkBox').innerHTML=`<div class="card lk-card"><div class="drv-hd"><h3>잠긴 로그인 ${rows.length}건</h3><small class="muted">비밀번호 5회 실패로 잠김 · 시간이 지나면 자동으로 풀립니다</small></div>${rows.map(r=>`<div class="lk-row"><span><b>${e(r.display_name||r.login_id)}</b> <small class="muted">${r.role==='admin'?'관리자':'기사'} · ${Math.max(1,Math.ceil(r.seconds_left/60))}분 남음</small></span><button class="btn primary" data-unlock="${e(r.login_id)}">잠금 해제</button></div>`).join('')}</div>`;
+   $('#lkBox').querySelectorAll('[data-unlock]').forEach(b=>b.onclick=run(async()=>{await api('la_unlock',{login_id:b.dataset.unlock});ctx.toast('잠금을 풀었습니다.');await lkLoad();}));
+  }catch(x){}}
+ async function adminAccts(c){ctx=c;const box=$('#adminAcctBox');if(!box)return;
+  let list;try{list=await api('la_admins');}catch(x){box.innerHTML='';return;}
+  if(ctx.state.page!=='settings'||!$('#adminAcctBox'))return;
+  const fmt=t=>t?new Date(t).toLocaleDateString('ko-KR'):'없음';
+  box.innerHTML=`<div class="card"><div class="drv-hd"><h3>관리자 계정</h3><div class="drv-act"><button id="adNew" class="btn primary">+ 관리자 추가</button></div></div><p class="small muted">새 관리자는 이 카드를 제외한 관리자 화면을 모두 쓸 수 있습니다. 이 카드는 마스터 관리자에게만 보입니다. 삭제는 사용 중지 방식이며 과거 기록은 보존됩니다.</p>${list.map(a=>`<div class="lk-row"><span><b>${e(a.display_name)}</b> <small class="muted">${e(a.login_id)} · 마지막 로그인 ${fmt(a.last_login_at)}</small> ${a.is_master?'<span class="us-chip on">마스터</span>':a.active?'':'<span class="us-bad">사용 중지</span>'}</span>${a.is_master?'':`<span class="lk-btns"><button class="btn secondary" data-ad="name" data-id="${a.id}" data-v="${e(a.display_name)}">이름 변경</button><button class="btn secondary" data-ad="pw" data-id="${a.id}">비밀번호 지정</button><button class="btn secondary" data-ad="act" data-id="${a.id}" data-on="${a.active?1:0}">${a.active?'사용 중지':'다시 사용'}</button></span>`}</div>`).join('')}</div>`;
+  const again=()=>adminAccts(ctx);
+  $('#adNew').onclick=()=>{ctx.openModal(`<h3>관리자 추가</h3><label>로그인 ID<input id="adLogin" autocomplete="off"></label><label>표시 이름 (예: 서준백 계장)<input id="adName" autocomplete="off"></label><label>첫 비밀번호 (8자 이상)<input id="adPw" type="password" autocomplete="new-password"></label><p class="small muted">첫 비밀번호는 본인에게 직접 알려주세요. 본인이 처음 로그인할 때 바꾸게 됩니다.</p><button id="adSave" class="btn primary">추가</button>`);
+   $('#adSave').onclick=run(async()=>{await api('la_admin_create',{login_id:$('#adLogin').value,display_name:$('#adName').value,password:$('#adPw').value});ctx.closeModal();ctx.toast('관리자를 추가했습니다.');await again();});};
+  box.querySelectorAll('[data-ad]').forEach(b=>b.onclick=run(async()=>{const id=b.dataset.id,k=b.dataset.ad;
+   if(k==='act'){const on=b.dataset.on==='1';if(!confirm(on?'이 관리자의 로그인을 막고 접속 중인 화면도 종료합니다. 진행할까요?':'이 관리자를 다시 사용하게 할까요?'))return;await api('la_admin_update',{id,active:!on});ctx.toast('변경했습니다.');await again();return;}
+   if(k==='name'){ctx.openModal(`<h3>표시 이름 변경</h3><label>표시 이름<input id="adName2" value="${e(b.dataset.v)}"></label><button id="adSave2" class="btn primary">저장</button>`);
+    $('#adSave2').onclick=run(async()=>{await api('la_admin_update',{id,display_name:$('#adName2').value});ctx.closeModal();ctx.toast('변경했습니다.');await again();});return;}
+   ctx.openModal(`<h3>비밀번호 지정</h3><label>새 비밀번호 (8자 이상)<input id="adPw2" type="password" autocomplete="new-password"></label><p class="small muted">접속 중인 화면은 종료되고, 다음 로그인 때 본인이 비밀번호를 바꾸게 됩니다.</p><button id="adSave3" class="btn primary">지정</button>`);
+   $('#adSave3').onclick=run(async()=>{await api('la_admin_set_password',{id,password:$('#adPw2').value});ctx.closeModal();ctx.toast('비밀번호를 지정했습니다.');});
+  }));
  }
  async function convo(id,box,onChange){
   const messages=await api('messages',{user_id:id});
@@ -267,5 +291,5 @@ window.MonthlyReports=(()=>{
   $('#bcOpen').onclick=()=>{if(window.BroadcastUI)window.BroadcastUI.open(ctx,{done:refresh});};
   drawList();
  }
- return {render};
+ return {render,adminAccts};
 })();

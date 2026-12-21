@@ -250,13 +250,53 @@
       const id = $('#loginId').value.trim();
       const password = $('#loginPw').value;
       if (!id || !password) return toast('아이디와 비밀번호를 입력하세요.', true);
-      const session = await rpc('app_login', { p_login_id: id, p_password: password });
+      const res = await rpc('app_login2', { p_login_id: id, p_password: password });
+      if (res && res.ok === false) {
+        const msg = loginFailText(res);
+        loginMsg(msg);
+        $('#loginPw').value = '';
+        return toast(msg, true);
+      }
+      loginMsg('');
+      const { ok, ...session } = res || {};
       saveSession(session);
       await enterApp();
     } catch (error) {
       toast(error.message, true);
     }
   }
+
+  // 로그인 5회 제한 안내 (실패 시 남은 횟수는 화면에 계속 표시)
+  function loginFailText(r) {
+    if (r.locked) {
+      const m = Math.max(1, Math.ceil((r.retry_after_sec || 60) / 60));
+      return `로그인 시도 5회를 넘어 잠겼습니다. 약 ${m}분 뒤에 다시 시도하세요.`;
+    }
+    return `아이디 또는 비밀번호가 올바르지 않습니다. 남은 시도 ${r.remaining}회 (5회 실패 시 10분간 잠김)`;
+  }
+  function loginMsg(text) {
+    let el = $('#loginMsg');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'loginMsg';
+      el.className = 'login-msg';
+      el.setAttribute('role', 'alert');
+      const b = $('#loginBtn');
+      b.parentNode.insertBefore(el, b.nextSibling);
+    }
+    el.textContent = text;
+    el.style.display = text ? '' : 'none';
+  }
+  (() => {
+    const h = document.querySelector('#loginView .login-help');
+    if (h && !$('#loginLim')) {
+      const n = document.createElement('div');
+      n.id = 'loginLim';
+      n.className = 'login-lim';
+      n.textContent = '비밀번호를 5회 틀리면 10분간 로그인이 제한됩니다.';
+      h.parentNode.insertBefore(n, h);
+    }
+  })();
 
   $('#logoutBtn').onclick = async () => {
     clearInterval(state.badgeTimer);
@@ -400,7 +440,7 @@
     document.body.classList.toggle('driver-mode', state.session.role !== 'admin');
     const admin = [
       ['drivers', '♙ 기사 계정'], ['dpadmin', '▤ 배차 관리'], ...(ttOn() ? [['ttadmin', '◷ 운행보고 현황']] : []),
-      ['feedback', '◫ 피드백 대화창'], ['notices', '✎ 알림장 관리'],
+      ['feedback', '◫ 피드백 대화창'], ['notices', '✎ 공지사항'],
       ['dashboard', '▦ 운행습관 리포트'], ['mileage', '⛽ 월말 누적거리'], ['audit', '◷ 작업이력'], ['settings', '⚙ 설정']
     ];
     const driver = [...(window.HomeUI ? [['home', '⌂ 홈']] : []), ['work', ttOn() ? '▤ 나의 배차일정' : '▤ 오늘 근무'], ...(ttOn() ? [['drvtt', '◷ 운행시간표(보고)'], ['alldp', '▤ 전체 배차표']] : []), ['dashboard', '▦ 운행습관 리포트'], ['feedback', '◫ 피드백 대화창'], ...(window.MileageUI && window.MileageUI.active() ? [['mileage', '⛽ 누적거리 등록']] : []), ['settings', ttOn() ? '⚙ 내 정보' : '⚙ 비밀번호/정보']];
@@ -434,13 +474,18 @@
     if (hb) hb.classList.toggle('hidden', !(hasHome() && page !== 'home'));
     window.scrollTo(0, 0);
     touchUsage(`page:${page}`);
-    const RPT=['dashboard','collector','acks'],isAdm=state.session.role==='admin',inRpt=isAdm&&RPT.includes(page);
-    $$('.nav-btn').forEach(button => button.classList.toggle('active', button.dataset.page === (inRpt?'dashboard':page)));
+    const RPT=['dashboard','collector','acks'],TTG=['ttadmin','ecadmin'],isAdm=state.session.role==='admin',inRpt=isAdm&&RPT.includes(page),inTt=isAdm&&ttOn()&&TTG.includes(page);
+    $$('.nav-btn').forEach(button => button.classList.toggle('active', button.dataset.page === (inRpt?'dashboard':(page==='ecadmin'?'ttadmin':page))));
     // 관리자: 운행습관 리포트 · 수집·등록 · 확인현황은 한 메뉴 안의 탭으로 바꿔 본다
     let rt=$('#rptTabs');
     if(!rt){rt=document.createElement('div');rt.id='rptTabs';rt.className='rpt-tabs hidden';$('#page').parentNode.insertBefore(rt,$('#page'));}
-    rt.classList.toggle('hidden',!inRpt);
-    if(inRpt){rt.innerHTML=[['dashboard','리포트'],['collector','수집·등록'],['acks','확인현황']].map(([id,t])=>`<button type="button" data-p="${id}" class="${id===page?'on':''}">${t}</button>`).join('');rt.querySelectorAll('button').forEach(b=>b.onclick=()=>{if(b.dataset.p!==state.page)navigate(b.dataset.p);});}
+    rt.classList.toggle('hidden',!(inRpt||inTt));
+    if(inRpt||inTt){rt.innerHTML=(inRpt?[['dashboard','리포트'],['collector','수집·등록'],['acks','확인현황']]:[['ttadmin','보고 현황'],['ecadmin','비상연락망']]).map(([id,t])=>`<button type="button" data-p="${id}" class="${id===page?'on':''}">${t}</button>`).join('');rt.querySelectorAll('button').forEach(b=>b.onclick=()=>{if(b.dataset.p!==state.page)navigate(b.dataset.p);});}
+    // 기사: 운행시간표(보고) 화면 아래에 비상연락망 띠를 고정해 둔다
+    let eb=$('#ecBand');
+    if(!eb){eb=document.createElement('button');eb.id='ecBand';eb.type='button';eb.className='ec-band hidden';eb.textContent='☎ 비상연락망';eb.onclick=()=>{if(window.HomeUI&&window.HomeUI.openContacts)window.HomeUI.openContacts({state,token,rpc,toast,openModal,closeModal});};document.body.appendChild(eb);}
+    const showBand=state.session.role!=='admin'&&page==='drvtt'&&!!(window.HomeUI&&window.HomeUI.openContacts);
+    eb.classList.toggle('hidden',!showBand);document.body.classList.toggle('has-ecband',showBand);
     const titles = {
       dashboard: state.session.role === 'admin' ? '운영 대시보드' : '나의 안전운전 분석',
       dispatch: '일일 배차표 관리',
@@ -458,7 +503,8 @@
       alldp: '전체 배차표',
       ttadmin: '운행보고 현황',
       mileage: '월말 누적거리',
-      notices: '알림장 관리',
+      notices: '공지사항',
+      ecadmin: '운행보고 현황 · 비상연락망',
       settings: '설정',
     };
     $('#pageTitle').textContent = titles[page] || page;
@@ -474,7 +520,7 @@
   window.appGo = navigate;
 
   async function renderPage(page) {
-    if(['home','notices'].includes(page) && window.HomeUI) {
+    if(['home','notices','ecadmin'].includes(page) && window.HomeUI) {
       return window.HomeUI.render(page,{state,token,rpc,toast,openModal,closeModal});
     }
     if(page === 'mileage' && window.MileageUI) {
@@ -1449,7 +1495,7 @@
     $('#page').innerHTML = `<div class="notice">로그인 횟수와 사용시간은 <b>v1.3.0 적용 이후</b>부터 60초 주기로 계산됩니다. 브라우저를 강제 종료한 경우 마지막 통신시각까지만 사용시간으로 반영합니다.</div><div class="section-title"><h3>사용자·접속현황</h3></div><div class="table-wrap"><table><thead><tr><th>ID</th><th>이름</th><th>역할</th><th>비밀번호변경</th><th>로그인 횟수</th><th>누적 사용시간</th><th>최근 활동</th><th>상태</th><th>최근 로그인</th><th></th></tr></thead><tbody>${rows.map(row => `<tr><td>${esc(row.login_id)}</td><td><b>${esc(row.display_name)}</b></td><td>${row.role}</td><td>${row.must_change_password ? '필요' : '완료'}</td><td>${row.login_count || 0}</td><td>${fmtDuration(row.active_seconds)}</td><td>${row.last_seen_at ? fmtDT(row.last_seen_at) : '-'}</td><td>${row.online ? '<span class="badge good">ONLINE</span>' : '<span class="badge warn">OFFLINE</span>'}</td><td>${row.last_login_at ? fmtDT(row.last_login_at) : '-'}</td><td>${row.role === 'driver' ? `<button class="btn danger resetpw" data-id="${row.id}">1111로 초기화</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
     $$('.resetpw').forEach(button => button.onclick = async () => {
       if (!confirm('비밀번호를 1111로 초기화할까요?')) return;
-      try { await rpc('admin_reset_password', { p_token: token(), p_user_id: button.dataset.id }); toast('초기화했습니다.'); driversPage(); } catch (error) { toast(error.message, true); }
+      try { await rpc('admin_reset_password2', { p_token: token(), p_user_id: button.dataset.id }); toast('초기화했습니다.'); driversPage(); } catch (error) { toast(error.message, true); }
     });
   }
 
@@ -1510,9 +1556,11 @@
   function settingsPage() {
     $('#page').innerHTML = `<div class="grid cols-2">
       <div class="card"><h3>비밀번호 변경</h3><div class="form-grid"><label>현재 비밀번호<input id="spOld" type="password"></label><label>새 비밀번호<input id="spNew" type="password"></label></div><button id="spBtn" class="btn primary">변경</button></div>
+      ${state.session.role === 'admin' ? '<div id="adminAcctBox" style="grid-column:1/-1"></div>' : ''}
       ${state.session.role !== 'admin' ? `<div class="card"><h3>글자 크기</h3><p class="small muted">이 휴대폰에서만 적용됩니다.</p><div class="fs-row">${FS.map(([v, t]) => `<button type="button" class="fs-btn${fsGet() === v ? ' on' : ''}" data-fs="${v}">${t}</button>`).join('')}</div></div>` : ''}
       ${state.session.role === 'admin' ? `<div class="card"><h3>Supabase 연결</h3><p class="small muted">관리자 설치 단계에서만 등록합니다. 기사 계정에는 이 메뉴가 표시되지 않습니다.</p><label>URL<input id="cfgUrl" value="${esc(state.cfg.url)}"></label><label>anon/publishable key<textarea id="cfgKey" rows="3">${esc(state.cfg.key)}</textarea></label><div class="toolbar"><button id="cfgBtn" class="btn secondary">현재 브라우저 저장</button><button id="cfgDownloadBtn" class="btn primary">배포용 config.js 생성</button></div><p class="small muted">생성한 config.js를 웹앱 루트에 1회 배포하면 기사 휴대전화에서는 URL/key 입력 없이 로그인합니다. 업데이트 ZIP은 config.js를 제외하여 운영값을 보존합니다.</p></div>
 ` : ''}</div>`;
+    if (state.session.role === 'admin' && window.MonthlyReports && window.MonthlyReports.adminAccts) window.MonthlyReports.adminAccts({state,token,rpc,toast,openModal,closeModal});
     $$('.fs-btn').forEach(b => b.onclick = () => {
       try { localStorage.setItem(FS_KEY, b.dataset.fs); } catch {}
       fsApply(b.dataset.fs);
