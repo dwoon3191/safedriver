@@ -1,7 +1,7 @@
 /* v2.9.0 월말 누적거리 조사 (인앱). 기사: 홈 배너 → 차량·누적거리 등록. 관리자: 조사 만들기·상태 집계·확정·CSV·연비표 붙여넣기용 복사.
    서버(mg_api)가 모든 검증·권한·상태 계산을 한다. 이 파일은 화면만 담당한다. */
 window.MileageUI=(()=>{
- let ctx,epoch=0,openSv=null,probed=false,pend=null,sel=null,filt='all',F=null,openCar=null,det=null,form=null,mineList=[];
+ let ctx,epoch=0,openSv=null,probed=false,pend=null,sel=null,filt='all',F=null,openCar=null,det=null,form=null,mineList=[],ALL=null;
  const e=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const $=s=>document.querySelector(s);
  const api=async(action,data={})=>{const r=await fetch('/.netlify/functions/monthly',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:ctx.token(),action,data})});const v=await r.json();if(!r.ok)throw Error(v.error||'요청 실패');return v;};
@@ -13,15 +13,23 @@ window.MileageUI=(()=>{
  const newId=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,12);
 
  /* ---------- 기사 홈 배너 (월말 며칠만 확인 요청을 보낸다) ---------- */
- function windowDay(){const d=Number(kst().slice(8,10));return d>=25||d<=3||/[?&]mg=1(&|$)/.test(location.search);}
+ function windowDay(){
+  /* 말일(내일이 1일)과 1일에만 서버를 확인한다. 말일은 오후반, 1일은 오전반 기사만 입력 대상이다. */
+  const d=Number(kst().slice(8,10)),tm=Number(new Date(Date.now()+9*3600e3+864e5).toISOString().slice(8,10));
+  return d===1||tm===1||/[?&]mg=1(&|$)/.test(location.search);}
+ const forced=()=>/[?&]mg=1(&|$)/.test(location.search);
+ const noticeHtml=s=>{const sl=s.slots||[],pm=sl.find(x=>x.kind==='pm'),am=sl.find(x=>x.kind==='am');
+  const L=[];if(pm)L.push(`<b>${e(pm.label)} 기사님이십니다.</b> 마지막 운행을 마친 뒤 총 주행거리(km)를 입력해주세요.`);if(am)L.push(`<b>${e(am.label)} 기사님이십니다.</b> 첫 운행을 시작하기 전 총 주행거리(km)를 입력해주세요.`);
+  if(!L.length)L.push('<b>말일 오후반</b>은 마지막 운행을 마친 뒤, <b>1일 오전반</b>은 첫 운행을 시작하기 전에 총 주행거리(km)를 입력해주세요.');return L.join('<br>');};
+ async function elig(){try{const r=await api('mx_elig');return r.slots||[];}catch{return [];}}
  async function probe(c){
   ctx=c;if(probed||!windowDay()||ctx.state.session.role==='admin')return;
-  probed=true;try{const r=await api('mg_open');openSv=r.survey||null;mineList=openSv?openSv.mine:[];}catch{probed=false;}
+  probed=true;try{const r=await api('mg_open');openSv=r.survey||null;mineList=openSv?openSv.mine:[];if(openSv){openSv.slots=await elig();if(!openSv.slots.length&&!forced())openSv=null;}}catch{probed=false;}
  }
  const active=()=>!!openSv;
  function banner(){
   if(!openSv)return '';
-  return `<button type="button" class="hm-tile mg-bn" data-p="mileage"><b>월말 누적거리 등록</b><small>${e(openSv.title)} · ${md(openSv.open_to)}까지 · 계기판 누적거리(km)를 입력해 주세요</small></button>`;
+  return `<button type="button" class="hm-tile mg-bn" data-p="mileage"><b>월말 누적거리 등록</b><small>${e(((openSv.slots||[])[0]||{}).label||openSv.title)} · 계기판 누적거리(km)를 입력해 주세요</small></button>`;
  }
 
  /* ---------- 라우팅 ---------- */
@@ -38,16 +46,18 @@ window.MileageUI=(()=>{
   let r;try{r=await api('mg_open');}catch(x){ctx.toast(x.message,true);return;}
   if(my!==epoch)return;
   openSv=r.survey||null;mineList=openSv?openSv.mine:[];
+  if(openSv)openSv.slots=await elig();
   if(!openSv){$('#page').innerHTML='<div class="mg-wrap"><div class="card"><h3>월말 누적거리 등록</h3><p>지금은 등록 기간이 아닙니다. 월말에 안내가 있으면 이 화면에서 등록해 주세요.</p></div></div>';return;}
-  pend=null;sel=openSv.default_car||'';
+  pend=null;sel=(((openSv.slots||[])[0]||{}).car)||openSv.default_car||'';
   drawDriver();
  }
  function drawDriver(step,msg){
   const s=openSv;
   $('#page').innerHTML=`<div class="mg-wrap"><div class="card"><h3>${e(s.title)}</h3>
-   <p class="muted">${md(s.open_to)}까지 등록할 수 있습니다. 같은 차량을 다시 등록하면 이력이 남고, 담당자가 확정합니다.</p>
+   <div class="mg-ok" style="background:#fff7e0;color:#7a4a00">${noticeHtml(s)}</div>
+   <p class="muted">${md(s.open_to)}까지 등록할 수 있습니다. 같은 차량을 다시 등록하면 이력이 남고, 담당자가 확인합니다.</p>
    ${msg?`<div class="mg-ok">${e(msg)}</div>`:''}
-   <label class="mg-l">차량번호 (4자리)${s.default_car?' <small>오늘 배차 차량이 들어가 있습니다. 대차했다면 실제 탄 차량 번호로 고쳐 주세요.</small>':''}</label>
+   <label class="mg-l">차량번호 (4자리)${sel?' <small>배차 차량이 들어가 있습니다. 대차했다면 실제 탄 차량 번호로 고쳐 주세요.</small>':''}</label>
    <input id="mgCar" inputmode="numeric" maxlength="4" pattern="[0-9]*" autocomplete="off" placeholder="예: 1114" ${step==='confirm'?'disabled':''} value="${e(sel)}">
    <label class="mg-l">계기판 누적거리 (km)</label>
    <input id="mgKm" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="숫자만 입력 (예: 52000)" ${step==='confirm'?'disabled':''} value="${step==='confirm'?e(pend.km):''}">
@@ -88,7 +98,16 @@ window.MileageUI=(()=>{
   }catch(x){ctx.toast(x.message,true);return;}
   if(my===epoch)drawAdmin();
  }
- async function loadList(my){const d=await api('mg_list',{survey:sel});if(my&&my!==epoch)return;F.data=d;F.at=new Date();}
+ async function loadList(my){const [d,a]=await Promise.all([api('mg_list',{survey:sel}),api('mx_all',{survey:sel})]);if(my&&my!==epoch)return;F.data=d;F.at=new Date();ALL={};a.rows.forEach(x=>{ALL[x.car]=baseOf(x.recs,x.final_id);});}
+ /* 차량별 입력값: 기준값 = 가장 큰 값(같으면 나중 입력). 나머지는 입력 순서대로. */
+ function baseOf(recs,finalId){
+  if(!recs.length)return {base:null,others:[],n:0};
+  let b=recs[0];recs.forEach(r=>{if(Number(r.km)>Number(b.km)||(Number(r.km)===Number(b.km)&&r.at>b.at))b=r;});
+  const mx=b,pick=finalId&&recs.find(r=>r.id===finalId);if(pick)b=pick;   /* 관리자가 고른 값(확정)이 있으면 그 값이 기준값 */
+  return {base:b,others:recs.filter(r=>r!==b).sort((x,y)=>x.at<y.at?-1:1),n:recs.length,manual:!!pick&&pick!==mx&&Number(pick.km)!==Number(mx.km)};
+ }
+ const gap=(k,b)=>{const d=Number(k)-Number(b);return d===0?'±0':(d>0?'+':'-')+num(Math.abs(d));};
+ const who=r=>`${hm(r.at)} ${e(r.by||'기사')} · ${e(r.label)}`;
  function counts(){
   const c={none:0,pending:0,done:0,reconfirm:0,bad:0};
   F.data.rows.forEach(r=>{c[r.status]++;if(isBad(r))c.bad++;});return c;
@@ -106,8 +125,8 @@ window.MileageUI=(()=>{
    ${sv?`<p class="muted">기준일 ${md(sv.base_date)} · 등록 기간 ${md(sv.open_from)}~${md(sv.open_to)} · ${sv.open_now?'<b class="mg-on">지금 기사에게 열려 있음</b>':'지금은 기사 등록이 닫혀 있음'} · 마지막으로 가져온 시각 ${hm(F.at)}</p>
    <div class="mg-cards"><div><small>전체</small><b>${total}대</b></div><div class="${c.none?'warn':''}"><small>미입력</small><b>${c.none}</b></div><div><small>검토 대기</small><b>${c.pending}</b></div><div class="${c.reconfirm?'warn':''}"><small>재검토</small><b>${c.reconfirm}</b></div><div class="ok"><small>확정</small><b>${c.done}</b></div></div>
    <div class="tt-flt">${[['all','전체'],['none','미입력'],['pending','검토 대기'],['reconfirm','재검토'],['done','확정'],['bad','이상값 의심']].map(([k,t])=>`<button type="button" data-f="${k}" class="${filt===k?'on':''}">${t}${k==='bad'&&c.bad?' '+c.bad:''}</button>`).join('')}</div>
-   <div class="toolbar"><button class="btn primary" id="mgAll">최신 일괄 확정</button><button class="btn secondary" id="mgCsv">CSV 받기</button><button class="btn secondary" id="mgCopy">연비표 붙여넣기용 복사</button></div>
-   <div class="table-wrap"><table class="mg-t"><thead><tr><th>차량</th><th>상태</th><th>입력</th><th>최신 값</th><th>확정 값</th><th>지난 조사 대비</th><th>비고</th></tr></thead><tbody>${rowsHtml()}</tbody></table></div>`:''}
+   <div class="toolbar"><button class="btn primary" id="mgAll">기준값으로 일괄 확정</button><button class="btn secondary" id="mgXls">엑셀 받기 (차량번호·운행키로수)</button><button class="btn secondary" id="mgCopy">복사하기</button></div>
+   <div class="table-wrap"><table class="mg-t"><thead><tr><th>차량</th><th>상태</th><th>기준값 <small>기본: 가장 큰 값</small></th><th>다른 입력값 <small>누르면 기준값으로 · 차이는 작은 숫자</small></th><th>확정 값</th><th>지난 조사 대비</th></tr></thead><tbody>${rowsHtml()}</tbody></table></div>`:''}
   </div>`;
   const q=(id,fn)=>{const el=$(id);if(el)el.onclick=fn;};
   if($('#mgSv'))$('#mgSv').onchange=async ev=>{sel=ev.target.value;openCar=null;form=null;try{await loadList(my);}catch(x){ctx.toast(x.message,true);}drawAdmin();};
@@ -115,15 +134,20 @@ window.MileageUI=(()=>{
   q('#mgEdit',()=>{form={mode:'edit',cars:sv.cars};drawAdmin();});
   q('#mgRe',async()=>{try{await loadList(my);if(openCar)await loadDet();}catch(x){ctx.toast(x.message,true);}drawAdmin();});
   document.querySelectorAll('.tt-flt button[data-f]').forEach(b=>b.onclick=()=>{filt=b.dataset.f;drawAdmin();});
+  document.querySelectorAll('.mx-pick').forEach(el=>el.onclick=async ev=>{ev.stopPropagation();
+   if(!confirm(`${el.dataset.car}번 차량의 기준값을 ${num(el.dataset.km)} km로 바꿉니다.\n이 값이 확정되어 엑셀·복사에 쓰입니다.`))return;
+   try{await api('mg_confirm',{survey:sel,car:el.dataset.car,record:el.dataset.rid});await loadList(0);if(openCar)await loadDet();ctx.toast('기준값을 바꿨습니다.');}catch(x){ctx.toast(x.message,true);}drawAdmin();});
   document.querySelectorAll('tr[data-car]').forEach(tr=>tr.onclick=async()=>{openCar=openCar===tr.dataset.car?null:tr.dataset.car;det=null;if(openCar){await loadDet();}drawAdmin();});
-  q('#mgAll',confirmAll);q('#mgCsv',csv);q('#mgCopy',copyPaste);
+  q('#mgAll',confirmAll);q('#mgXls',xlsx);q('#mgCopy',copyPaste);
   wireForm();wireDet();
  }
  function rowsHtml(){
   return F.data.rows.filter(r=>filt==='all'||(filt==='bad'?isBad(r):r.status===filt)).map(r=>{
-   const d=diff(r),note=r.status==='none'&&r.who?`최근 배차: ${e(r.who)}`:'';
-   return `<tr data-car="${r.car}" class="mg-r ${r.status}"><td><b>${r.car}</b></td><td><span class="mg-st ${r.status}">${ST[r.status]}</span></td><td>${r.n||''}</td><td>${num(r.last_km)}</td><td>${num(r.final_km)}</td>
-    <td class="${isBad(r)?'bad':''}">${d==null?'':(d>0?'+':'')+num(d)}</td><td class="muted">${note}</td></tr>${openCar===r.car?`<tr class="mg-d"><td colspan="7">${detHtml(r)}</td></tr>`:''}`;}).join('')||'<tr><td colspan="7" class="muted">해당하는 차량이 없습니다.</td></tr>';
+   const d=diff(r),A=(ALL&&ALL[r.car])||{base:null,others:[],n:0};
+   const baseCell=A.base?`<b class="mx-b">${num(A.base.km)}</b>${A.manual?' <span class="mx-m">직접 선택</span>':''}<small class="mx-w">${who(A.base)}</small>`:`<span class="muted">입력 없음${r.who?' · 최근 배차: '+e(r.who):''}</span>`;
+   const oth=A.others.map(o=>`<div class="mx-o mx-pick" data-car="${r.car}" data-rid="${o.id}" data-km="${o.km}" title="누르면 이 값이 기준값이 됩니다"><span>${num(o.km)}</span><small class="mx-d">${gap(o.km,A.base.km)}</small><small class="mx-w">${who(o)}</small></div>`).join('');
+   return `<tr data-car="${r.car}" class="mg-r ${r.status}"><td><b>${r.car}</b></td><td><span class="mg-st ${r.status}">${ST[r.status]}</span></td><td>${baseCell}</td><td><div class="mx-os">${oth}</div></td><td>${num(r.final_km)}</td>
+    <td class="${isBad(r)?'bad':''}">${d==null?'':(d>0?'+':'')+num(d)}</td></tr>${openCar===r.car?`<tr class="mg-d"><td colspan="6">${detHtml(r)}</td></tr>`:''}`;}).join('')||'<tr><td colspan="6" class="muted">해당하는 차량이 없습니다.</td></tr>';
  }
  async function loadDet(){try{det=await api('mg_detail',{survey:sel,car:openCar});}catch(x){ctx.toast(x.message,true);det=null;}}
  function detHtml(r){
@@ -142,33 +166,42 @@ window.MileageUI=(()=>{
  }
  async function confirmAll(){
   try{
-   const p=await api('mg_confirm_latest',{survey:sel,preview:true});
-   if(p.new+p.reconfirm===0){ctx.toast(`확정할 차량이 없습니다. (이미 확정 ${p.kept}대, 미입력 ${p.missing}대)`);return;}
-   if(!confirm(`최신 입력값으로 확정합니다.\n\n새로 확정 ${p.new}대\n확정 후 추가 입력되어 다시 확정 ${p.reconfirm}대\n그대로 유지 ${p.kept}대\n미입력(건너뜀) ${p.missing}대\n\n계속할까요?`))return;
-   const r=await api('mg_confirm_latest',{survey:sel});await loadList(0);if(openCar)await loadDet();ctx.toast(`${r.confirmed}대 확정, ${r.kept}대 유지, 미입력 ${r.missing}대`);drawAdmin();
+   const p=await api('mx_confirm_max',{survey:sel,preview:true});
+   if(p.new+p.reconfirm===0){ctx.toast(`확정할 차량이 없습니다. (이미 확정 ${p.kept}대, 입력 없음 ${p.missing}대)`);return;}
+   if(!confirm(`차량별 가장 큰 값(기준값)으로 확정합니다.\n\n새로 확정 ${p.new}대\n확정 후 추가 입력되어 다시 확정 ${p.reconfirm}대\n그대로 유지 ${p.kept}대\n입력 없음(건너뜀) ${p.missing}대\n\n계속할까요?`))return;
+   const r=await api('mx_confirm_max',{survey:sel});await loadList(0);if(openCar)await loadDet();ctx.toast(`${r.confirmed}대 확정, ${r.kept}대 유지, 입력 없음 ${r.missing}대`);drawAdmin();
   }catch(x){ctx.toast(x.message,true);}
  }
  function download(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+text],{type:'text/csv;charset=utf-8'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);}
- function csv(){
-  const sv=F.data.survey,lines=['차량번호,상태,입력횟수,최신입력,확정값'];
-  F.data.rows.forEach(r=>lines.push([r.car,ST[r.status],r.n,r.last_km??'',r.final_km??''].join(',')));
-  download(`누적거리_${sv.title.replace(/[\\/:*?"<>|\s]+/g,'_')}.csv`,lines.join('\r\n'));ctx.toast('CSV를 받았습니다(상태 포함, 미확정은 확정값 빈칸).');
+ /* 내보내기: 연비표 순서(조사의 차량 순서) 그대로, 값 = 확정값이 있으면 그 값, 없으면 기준값(가장 큰 값), 입력이 없으면 빈칸. */
+ const PLATE='경남71자';
+ function exportRows(){
+  const fin={};F.data.rows.forEach(r=>{fin[r.car]=r.final_km;});
+  return F.data.survey.cars.map(c=>{const A=(ALL&&ALL[c])||{base:null};const v=fin[c]!=null?Number(fin[c]):(A.base?Number(A.base.km):null);return [PLATE+c,v];});
+ }
+ function xlsx(){
+  if(typeof XLSX==='undefined'){ctx.toast('엑셀 도구를 불러오지 못했습니다. 인터넷 연결을 확인하세요.',true);return;}
+  const rows=exportRows(),sv=F.data.survey,empty=rows.filter(x=>x[1]==null).length;
+  const ws=XLSX.utils.aoa_to_sheet([['차량번호','운행키로수'],...rows.map(x=>[x[0],x[1]==null?null:x[1]])]);
+  ws['!cols']=[{wch:16},{wch:14}];
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'누적거리');
+  XLSX.writeFile(wb,`누적거리_${sv.title.replace(/[\\/:*?"<>|\s]+/g,'_')}.xlsx`);
+  ctx.toast(`${rows.length}대를 엑셀로 받았습니다. 입력이 없는 ${empty}대는 빈칸입니다.`);
  }
  async function copyPaste(){
-  try{
-   const r=await api('mg_export',{survey:sel,strict:true});   // 서버가 내보내기 직전에 다시 검사한다
-   const text=r.rows.map(x=>x.final_km).join('\n');
-   try{await navigator.clipboard.writeText(text);}catch{const t=document.createElement('textarea');t.value=text;document.body.appendChild(t);t.select();document.execCommand('copy');t.remove();}
-   ctx.toast(`${r.rows.length}대 값을 복사했습니다. 연비 엑셀 B147 칸에 붙여넣으세요(차량번호.txt 순서).`);
-  }catch(x){ctx.toast(x.message,true);}
+  const rows=exportRows(),empty=rows.filter(x=>x[1]==null).length;
+  const text=rows.map(x=>x[0]+'\t'+(x[1]==null?'':x[1])).join('\n');
+  try{await navigator.clipboard.writeText(text);}catch{const t=document.createElement('textarea');t.value=text;document.body.appendChild(t);t.select();document.execCommand('copy');t.remove();}
+  ctx.toast(`${rows.length}대를 복사했습니다(차량번호·운행키로수, 빈칸 ${empty}대). 연비표 차량번호 칸(A147)에 붙여넣으세요.`);
  }
  function formHtml(sv){
   const edit=form.mode==='edit',s=edit?sv:null,today=kst(),recs=edit&&F.list.find(x=>x.id===sel).records>0;
+  const ld=(()=>{const t=new Date(today+'T00:00:00Z');return new Date(Date.UTC(t.getUTCFullYear(),t.getUTCMonth()+1,0)).toISOString().slice(0,10);})(),nx=(()=>{const t=new Date(ld+'T00:00:00Z');return new Date(t.getTime()+864e5).toISOString().slice(0,10);})();
   return `<div class="card"><h3>${edit?'조사 설정':'새 조사 만들기'}</h3>
    <div class="mg-fg"><label>제목<input id="fTitle" maxlength="60" value="${e(s?s.title:today.slice(5,7)*1+'월 말 누적거리 조사')}"></label>
-   <label>기준일<input id="fBase" type="date" value="${s?s.base_date:today}"></label>
-   <label>기사 등록 시작<input id="fFrom" type="date" value="${s?s.open_from:today}"></label>
-   <label>기사 등록 마감<input id="fTo" type="date" value="${s?s.open_to:today}"></label>
+   <label>기준일 (말일)<input id="fBase" type="date" value="${s?s.base_date:ld}"></label>
+   <label>기사 등록 시작 (말일)<input id="fFrom" type="date" value="${s?s.open_from:ld}"></label>
+   <label>기사 등록 마감 (1일)<input id="fTo" type="date" value="${s?s.open_to:nx}"></label>
    ${edit?`<label>상태<select id="fSt"><option value="open" ${s.status==='open'?'selected':''}>열림</option><option value="closed" ${s.status==='closed'?'selected':''}>닫힘</option></select></label>`:''}</div>
    <label class="mg-l">대상 차량 (한 줄에 한 대, ${recs?'기록이 있어 변경할 수 없음':'이 목록이 이 조사에 보존됩니다'})</label>
    <textarea id="fCars" rows="5" ${recs?'disabled':''}>${e((form.cars||[]).join('\n'))}</textarea>
