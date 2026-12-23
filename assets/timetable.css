@@ -1,6 +1,6 @@
 /* v2.7.0 운행시간표 + 운행 보고 (.tt-*) and the 5-tile home grid (.hm-s). Loaded after app.css / driver.css. */
 .tt-wrap{max-width:720px;margin:0 auto}
-.tt-wrap.wide{max-width:960px}
+.tt-wrap.wide{max-width:1500px}
 .tt-note{font-size:20px;color:#3d566c;text-align:center;padding:30px 0}
 .tt-tabs{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px}
 .tt-tab{min-height:64px;border:2px solid var(--line);border-radius:16px;background:#fff;font:inherit;font-size:21px;font-weight:800;color:var(--navy);cursor:pointer;line-height:1.2;padding:8px 4px}
@@ -265,3 +265,11 @@
 .topbar>div:first-of-type{min-width:0}
 
 .tt-nbtn{font:inherit;font-size:14px;font-weight:700;margin-left:8px;padding:4px 12px;border-radius:999px;border:1.5px solid #e11d48;background:#fff;color:#b4123a;cursor:pointer}
+
+.hm-tile.hm-bar{flex-wrap:wrap}.hm-tile.hm-bar .hm-te{font-style:normal;font-weight:700;border-radius:8px}
+.hm-tile.hm-bar .hm-te2{order:3;flex-basis:100%;font-size:15px;padding:6px 10px;margin-top:2px}
+.hm-tile.hm-bar:has(.hm-te1){flex-wrap:nowrap;gap:8px}.hm-tile.hm-bar:has(.hm-te1) small{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.hm-tile.hm-bar:has(.hm-te1) b{white-space:nowrap}.hm-tile.hm-bar .hm-te1{font-size:12px;padding:4px 8px;border-radius:999px;white-space:nowrap;flex:none}
+.hm-te.ok{background:#e3f4e8;color:#16643a}.hm-te.tg{background:#fff1d6;color:#8a4b00}
+/* 관리자 화면(wide): 기타사항 칸을 넓혀 긴 내용도 줄 수가 적게 */
+.tt-wrap.wide .tt-et{min-width:900px}
+.tt-wrap.wide .tt-et col.c1{width:11%}.tt-wrap.wide .tt-et col.cp{width:8%}.tt-wrap.wide .tt-et col.c2{width:10%}.tt-wrap.wide .tt-et col.c3{width:7%}.tt-wrap.wide .tt-et col.c4{width:17%}.tt-wrap.wide .tt-et col.c5{width:47%}

@@ -348,7 +348,12 @@
   async function loadDays(){
    const days=await api('dp_days');if(my!==epoch)return;
    existing=new Map(days.map(d=>[d.date,d]));
-   $('#dpDate').innerHTML=days.length?days.map(d=>`<option value="${d.date}">${core.dateLabel(d.date).long} · ${d.rows}줄</option>`).join(''):'<option value="">등록된 날짜 없음</option>';
+   /* 처음 열면 항상 오늘(한국 날짜). 오늘 배차일지가 없으면 '미등록'으로 보여 준다. 저장 뒤 다시 불러올 때는 보던 날짜를 유지한다. */
+   const prev=$('#dpDate').value,tod=core.seoulDate?core.seoulDate(0):new Date(Date.now()+9*36e5).toISOString().slice(0,10);
+   const opts=days.map(d=>({v:d.date,t:`${core.dateLabel(d.date).long} · ${d.rows}줄`}));
+   if(!days.some(d=>d.date===tod)){opts.push({v:tod,t:`${core.dateLabel(tod).long} · 미등록`});opts.sort((a,b)=>a.v<b.v?1:-1);}
+   $('#dpDate').innerHTML=opts.map(o=>`<option value="${o.v}">${o.t}</option>`).join('');
+   $('#dpDate').value=(prev&&opts.some(o=>o.v===prev))?prev:tod;
    if(days.length)await loadDay();else{$('#dpTable').innerHTML='<p>등록된 배차가 없습니다.</p>';$('#dpSummary').textContent='';$('#dpOff').innerHTML='';}
   }
   let dayRows=[],off=[];

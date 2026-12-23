@@ -1,7 +1,7 @@
 /* v2.6.0 driver home screen + notice board (알림장). Uses the existing login; the server verifies every request. */
 window.HomeUI=(()=>{
  let ctx,epoch=0,showAll=false,edit=null,del=null,adminList=[],adminMsg='',wd=null,today=null;
- let news=null,adminTab='notice',nwList=[],nwEdit=null,nwDel=null,nwMsg='',edCfg=null,edMsg='';
+ let te=null,news=null,adminTab='notice',nwList=[],nwEdit=null,nwDel=null,nwMsg='',edCfg=null,edMsg='';
  const e=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const $=s=>document.querySelector(s);
  const api=async(action,data={})=>{const r=await fetch('/.netlify/functions/monthly',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:ctx.token(),action,data})});const v=await r.json();if(!r.ok)throw Error(v.error||'요청 실패');return v;};
@@ -95,6 +95,10 @@ window.HomeUI=(()=>{
   const name=ctx.state.session.display_name||'';
   const todayStr=new Date().toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'short'});
   let cur=null;
+  function teLine(){if(!te||!te.year)return '';const ex=te.status==='exempt',cls='hm-te '+(ex?'ok':'tg');
+   /* 12/31까지(명부 연도가 올해보다 뒤): 아래 줄에 '2027년 보수교육 면제(매년)'. 1/1부터(올해 명부): 같은 줄에 '보수교육 면제/대상'. */
+   if(te.year>new Date(Date.now()+9*36e5).getUTCFullYear())return `<em class="${cls} hm-te2">${e(te.year)}년 보수교육 ${ex?'면제('+(te.kind==='biennial'?'격년':'매년')+')':'대상'}</em>`;
+   return `<em class="${cls} hm-te1">보수교육 ${ex?'면제':'대상'}</em>`;}
   function draw(d){
    cur=d;
    const list=d?d.notices:[];
@@ -105,7 +109,7 @@ window.HomeUI=(()=>{
      ${tile('alldp','c6 s','all','전체<br>배차표','오늘 모든 노선')}
      ${rptTile('c2 s',d)}
      ${tile('feedback','c3 s','fb','피드백<br>대화창','관리자와 대화',d&&d.new_feedback>0?`새 글 ${d.new_feedback}`:'')}
-     <button type="button" class="hm-tile hm-bar" data-p="settings"><b>내 정보</b><small>비밀번호 · 계정</small><span aria-hidden="true">›</span></button>
+     <button type="button" class="hm-tile hm-bar" data-p="settings"><b>내 정보</b><small>비밀번호 · 계정</small>${teLine()}<span aria-hidden="true">›</span></button>
     </div>`:`<div class="hm-grid">
      ${tile('work','c1','work','오늘 근무','배차 정보')}
      ${rptTile('c2',d)}
@@ -128,6 +132,7 @@ window.HomeUI=(()=>{
   if(NEW&&window.TimetableUI&&window.TimetableUI.todayInfo)window.TimetableUI.todayInfo(ctx).then(t=>{if(my===epoch&&ctx.state.page==='home'){today=t;draw(cur);}}).catch(()=>{if(my===epoch&&ctx.state.page==='home'){today={error:true};draw(cur);}});
   if(window.MileageUI)window.MileageUI.probe(ctx).then(()=>{if(my===epoch&&ctx.state.page==='home'&&window.MileageUI.active())draw(cur);}).catch(()=>{});
   api('wd_month').then(r=>{if(my===epoch){wd=r;const el=document.getElementById('hmWd');if(el&&ctx.state.page==='home')el.outerHTML=wdChip();}}).catch(()=>{});
+  te=null;api('te_me').then(r=>{if(my===epoch&&ctx.state.page==='home'){te=r;draw(cur);}}).catch(()=>{});
   news=null;api('nc_news_home').then(r=>{if(my===epoch&&ctx.state.page==='home'){news=r;draw(cur);}}).catch(()=>{});
   return api('home').then(d=>{if(my===epoch&&ctx.state.page==='home')draw(d);}).catch(()=>{if(my===epoch&&ctx.state.page==='home')draw({notices:[],new_reports:0,unsigned:0,new_feedback:0});});
  }

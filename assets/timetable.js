@@ -284,8 +284,9 @@
   const newBy=new Map((tn.ok?tn.dates:[]).map(x=>[String(x.date).slice(0,10),Number(x.n)||0]));
   const newOf=d=>newBy.get(d)||0;
   const today=dc.seoulDate(0);
-  date=(days.find(x=>x.date<=today)||days[0]||{}).date||'';
-  const firstNew=days.find(x=>newOf(x.date)>0);if(firstNew)date=firstNew.date;
+  /* 처음 열면 항상 오늘. 오늘 배차일지가 아직 없으면 목록에 오늘을 넣어 '등록되지 않았습니다'로 보여 준다. */
+  if(!days.some(x=>x.date===today)){days=[{date:today},...days].sort((a,b)=>a.date<b.date?1:-1);}
+  date=today;
   async function load(){
    if(!date){data={reg:false};draw();return;}
    $('#page').innerHTML='<div class="tt-wrap wide"><p class="tt-note">불러오는 중…</p></div>';
