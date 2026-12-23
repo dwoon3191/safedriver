@@ -1,5 +1,5 @@
 const {createHash,randomUUID}=require('node:crypto');
-const ALLOWED=new Set(['list','users','user_save','user_delete','prepare','verify','publish','unpublish','ack','opened','messages','message_add','upload','download','link_all','link_one','open_ack','dp_upload','dp_days','dp_day','dp_mine','download_bytes','message_delete','dp_row_set','sign','sign_status','sign_sheet','report_delete','thread_list','thread_read','home','notice_list','notice_save','notice_delete','feedback_seen','tr_times','tr_duty','tr_set','tr_admin_day','tr_admin_hist','bc_targets','bc_send','bc_list','bc_delete','nw_counts','nw_tt_seen','n2_tt_open','ud_open','ud_list','wd_month','te_me','mg_open','mg_submit','mg_surveys','mg_defaults','mg_save','mg_list','mg_detail','mg_add','mg_confirm','mg_confirm_latest','mg_export','dx_save','dx_day','la_locked','la_unlock','la_admins','la_admin_create','la_admin_update','la_admin_set_password','nc_news_home','nc_news_list','nc_news_save','nc_news_delete','nc_ct_get','nc_ct_save']);
+const ALLOWED=new Set(['list','users','user_save','user_delete','prepare','verify','publish','unpublish','ack','opened','messages','message_add','upload','download','link_all','link_one','open_ack','dp_upload','dp_days','dp_day','dp_mine','download_bytes','message_delete','dp_row_set','sign','sign_status','sign_sheet','report_delete','thread_list','thread_read','home','notice_list','notice_save','notice_delete','feedback_seen','tr_times','tr_duty','tr_set','tr_admin_day','tr_admin_hist','bc_targets','bc_send','bc_list','bc_delete','nw_counts','nw_tt_seen','n2_tt_open','ud_open','ud_list','wd_month','te_me','mx_elig','mx_all','mx_confirm_max','mg_open','mg_submit','mg_surveys','mg_defaults','mg_save','mg_list','mg_detail','mg_add','mg_confirm','mg_confirm_latest','mg_export','dx_save','dx_day','la_locked','la_unlock','la_admins','la_admin_create','la_admin_update','la_admin_set_password','nc_news_home','nc_news_list','nc_news_save','nc_news_delete','nc_ct_get','nc_ct_save']);
 const V2=new Set(['link_all','link_one','open_ack','message_delete']);
 const V3=new Set(['sign','sign_status','sign_sheet','thread_list','thread_read']);
 const V4=new Set(['home','notice_list','notice_save','notice_delete','feedback_seen']);
@@ -14,6 +14,7 @@ const NC=new Set(['nc_news_home','nc_news_list','nc_news_save','nc_news_delete',
 const UD=new Set(['ud_open','ud_list']);
 const WD=new Set(['wd_month']);
 const TE=new Set(['te_me']);
+const MX=new Set(['mx_elig','mx_all','mx_confirm_max']);
 const DP=new Set(['dp_upload','dp_days','dp_day','dp_mine','dp_row_set']);
 const BUCKET='driver-monthly-private';
 exports.handler=async event=>{
@@ -41,6 +42,7 @@ exports.handler=async event=>{
   const rpcN2=(a,d)=>request('/rest/v1/rpc/nw2_api',{p_token:token,p_action:a,p_data:d});
   const rpcDx=(a,d)=>request('/rest/v1/rpc/dx_api',{p_token:token,p_action:a,p_data:d});
   const rpcLa=(a,d)=>request('/rest/v1/rpc/la_api',{p_token:token,p_action:a,p_data:d});
+  const rpcMx=(a,d)=>request('/rest/v1/rpc/mx_api',{p_token:token,p_action:a,p_data:d});
   const rpcTe=(a,d)=>request('/rest/v1/rpc/te_api',{p_token:token,p_action:a,p_data:d});
   const rpcNc=(a,d)=>request('/rest/v1/rpc/nc_api',{p_token:token,p_action:a,p_data:d});
   const rpcUd=(a,d)=>request('/rest/v1/rpc/ud_api',{p_token:token,p_action:a,p_data:d});
@@ -55,6 +57,7 @@ exports.handler=async event=>{
   if(N2.has(action))return reply(200,await rpcN2(action.slice(3),data));
   if(DX.has(action))return reply(200,await rpcDx(action.slice(3),data));
   if(LA.has(action))return reply(200,await rpcLa(action.slice(3),data));
+  if(MX.has(action))return reply(200,await rpcMx(action.slice(3),data));
   if(TE.has(action))return reply(200,await rpcTe(action.slice(3),data));
   if(NC.has(action))return reply(200,await rpcNc(action.slice(3),data));
   if(UD.has(action))return reply(200,await rpcUd(action.slice(3),data));
