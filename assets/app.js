@@ -250,7 +250,7 @@
       const id = $('#loginId').value.trim();
       const password = $('#loginPw').value;
       if (!id || !password) return toast('아이디와 비밀번호를 입력하세요.', true);
-      const res = await rpc('app_login2', { p_login_id: id, p_password: password });
+      const res = await rpc('app_login3', { p_login_id: id, p_password: password });
       if (res && res.ok === false) {
         const msg = loginFailText(res);
         loginMsg(msg);

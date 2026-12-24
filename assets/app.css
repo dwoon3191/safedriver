@@ -346,3 +346,4 @@ body.has-ecband #page{padding-bottom:70px}
 .mx-b{font-size:17px}.mx-w{display:block;font-size:12px;color:#6a7787;margin-top:2px}
 .mx-os{display:flex;flex-wrap:wrap;gap:6px 18px}.mx-o{display:flex;flex-direction:column;min-width:96px}.mx-o>span{font-size:15px}.mx-d{font-size:12px;color:#5b6b7c;line-height:1.2}
 .mx-pick{cursor:pointer;border-radius:8px;padding:2px 6px;margin:-2px -6px}.mx-pick:hover{background:#eaf2fb}.mx-m{font-size:11px;background:#e7efff;color:#1e4a9a;border-radius:999px;padding:1px 7px;vertical-align:2px}
+.lf-card{border:1px solid #e9a6a6;background:#fff6f6}
